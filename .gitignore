@@ -1,0 +1,8 @@
+/bin/
+salmon-gateway
+/tmp/gw
+__pycache__/
+.venv/
+*.pyc
+.pytest_cache/
+gw

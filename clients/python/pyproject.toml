@@ -1,0 +1,30 @@
+[project]
+name = "salmon"
+version = "0.1.0"
+description = "Salmon Protocol reference client library"
+readme = "README.md"
+authors = [
+    { name = "vuong.luu", email = "vuong.luu@mservice.com.vn" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "cryptography>=48.0.0",
+    "pydantic>=2.13.4",
+    "websockets>=16.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.10.2,<0.11.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+    "pytest-asyncio>=1.4.0",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+markers = [
+    "integration: cross-language tests that spawn the gateway and a worker",
+]
