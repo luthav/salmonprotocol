@@ -35,10 +35,37 @@ class WorkerError(Exception):
     pass
 
 
+class TaskContext:
+    """Passed to a tool (via a parameter annotated `TaskContext`) so it can stream
+    progress back to the gateway during execution."""
+
+    def __init__(self, conn: Connection, task_id: str):
+        self._conn = conn
+        self._task_id = task_id
+
+    async def progress(self, progress: float, total: float | None = None,
+                       message: str | None = None) -> None:
+        payload: dict[str, Any] = {"task_id": self._task_id, "progress": progress}
+        if total is not None:
+            payload["total"] = total
+        if message is not None:
+            payload["message"] = message
+        await self._conn.send(TYPE_TASK_PROGRESS, payload)
+
+
 @dataclass
 class _Registered:
     fn: Callable[..., Awaitable[Any]]
     tool: Tool
+    ctx_param: str | None = None
+
+
+def _ctx_param_name(fn) -> str | None:
+    """Return the name of the tool parameter annotated `TaskContext`, if any."""
+    for name, p in inspect.signature(fn).parameters.items():
+        if p.annotation is TaskContext:
+            return name
+    return None
 
 
 class Worker:
@@ -53,16 +80,20 @@ class Worker:
 
     def tool(self, description: str = ""):
         def deco(fn: Callable[..., Awaitable[Any]]):
-            schema = self._schema_from_signature(fn)
+            ctx_param = _ctx_param_name(fn)
+            schema = self._schema_from_signature(fn, skip=ctx_param)
             self._tools[fn.__name__] = _Registered(
-                fn=fn, tool=Tool(name=fn.__name__, description=description, inputSchema=schema))
+                fn=fn, tool=Tool(name=fn.__name__, description=description, inputSchema=schema),
+                ctx_param=ctx_param)
             return fn
         return deco
 
-    def _schema_from_signature(self, fn) -> dict[str, Any]:
+    def _schema_from_signature(self, fn, skip: str | None = None) -> dict[str, Any]:
         props: dict[str, Any] = {}
         required: list[str] = []
         for name, p in inspect.signature(fn).parameters.items():
+            if name == skip:
+                continue
             json_type = _PY_TO_JSON.get(p.annotation, "string")
             props[name] = {"type": json_type}
             if p.default is inspect.Parameter.empty:
@@ -75,15 +106,6 @@ class Worker:
     def register_payload(self) -> RegisterPayload:
         return RegisterPayload(worker=self.spec, tools=self.list_tools())
 
-    async def emit_progress(self, conn: Connection, task_id: str, progress: float,
-                            total: float | None = None, message: str | None = None) -> None:
-        payload: dict[str, Any] = {"task_id": task_id, "progress": progress}
-        if total is not None:
-            payload["total"] = total
-        if message is not None:
-            payload["message"] = message
-        await conn.send(TYPE_TASK_PROGRESS, payload)
-
     async def _handle_dispatch(self, conn: Connection, env) -> None:
         task_id = env.payload["task_id"]
         tool_name = env.payload["tool"]
@@ -93,8 +115,11 @@ class Worker:
             await conn.send(TYPE_TASK_ERROR, {"task_id": task_id, "code": "TOOL_ERROR",
                                               "message": f"unknown tool {tool_name}"})
             return
+        kwargs = dict(args)
+        if reg.ctx_param:
+            kwargs[reg.ctx_param] = TaskContext(conn, task_id)
         try:
-            result = await reg.fn(**args)
+            result = await reg.fn(**kwargs)
             await conn.send(TYPE_TASK_RESULT, {"task_id": task_id, "result": result})
         except TypeError as e:
             await conn.send(TYPE_TASK_ERROR, {"task_id": task_id, "code": "BAD_INPUT", "message": str(e)})

@@ -3,7 +3,7 @@ import asyncio
 import os
 
 from salmon.auth import KeyPair
-from salmon.worker import Worker
+from salmon.worker import TaskContext, Worker
 
 
 def build_worker() -> Worker:
@@ -12,7 +12,8 @@ def build_worker() -> Worker:
     w = Worker(worker_id="wrk_1", alias="echo-1", keypair=kp)
 
     @w.tool(description="Echo text back")
-    async def echo(text: str) -> dict:
+    async def echo(text: str, ctx: TaskContext) -> dict:
+        await ctx.progress(0.5, message="echoing")
         return {"echo": text}
 
     return w
