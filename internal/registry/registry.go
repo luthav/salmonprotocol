@@ -39,6 +39,21 @@ func (r *Registry) Add(e Entry) error {
 	return nil
 }
 
+// Update replaces an existing worker's spec/tools (runtime worker.update) and
+// notifies subscribers. Returns an error if the alias is not registered.
+func (r *Registry) Update(e Entry) error {
+	r.mu.Lock()
+	if _, exists := r.byAlias[e.Worker.Alias]; !exists {
+		r.mu.Unlock()
+		return fmt.Errorf("UNKNOWN_WORKER: %s", e.Worker.Alias)
+	}
+	cp := e
+	r.byAlias[e.Worker.Alias] = &cp
+	r.mu.Unlock()
+	r.notify()
+	return nil
+}
+
 func (r *Registry) Remove(alias string) {
 	r.mu.Lock()
 	delete(r.byAlias, alias)

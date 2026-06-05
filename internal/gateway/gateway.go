@@ -39,6 +39,11 @@ func (g *Gateway) Admit(rp salmonproto.RegisterPayload, s *session.Session) erro
 	return nil
 }
 
+// UpdateWorker applies a runtime worker.update (new spec/tools) to the registry.
+func (g *Gateway) UpdateWorker(rp salmonproto.RegisterPayload) error {
+	return g.reg.Update(registry.Entry{Worker: rp.Worker, Tools: rp.Tools})
+}
+
 // Release removes a worker on disconnect.
 func (g *Gateway) Release(alias string) {
 	g.mu.Lock()

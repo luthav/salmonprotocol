@@ -133,6 +133,12 @@ func (s *Server) handle(ctx context.Context, c *websocket.Conn) {
 		switch env.Type {
 		case salmonproto.TypeSysPing:
 			_ = s.write(ctx, c, salmonproto.TypeSysPong, struct{}{})
+		case salmonproto.TypeWorkerUpdate:
+			var up salmonproto.RegisterPayload
+			if json.Unmarshal(env.Payload, &up) == nil {
+				up.Worker.Alias = rp.Worker.Alias // alias is fixed for the session
+				_ = s.gw.UpdateWorker(up)
+			}
 		default:
 			sess.HandleInbound(env)
 		}

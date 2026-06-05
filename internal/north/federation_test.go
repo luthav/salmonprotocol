@@ -234,6 +234,38 @@ func TestFederationResourceListChangedOnJoin(t *testing.T) {
 	}
 }
 
+func TestFederationReflectsWorkerUpdate(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
+	admitFakeWorker(t, gw, "echo-1", "echo", false)
+	f := New(gw)
+	f.Reconcile()
+	cs := connectClient(t, ctx, f, nil)
+	defer cs.Close()
+
+	// Runtime update: echo -> greet.
+	if err := gw.UpdateWorker(salmonproto.RegisterPayload{
+		Worker: salmonproto.Worker{ID: "id-echo-1", Alias: "echo-1", MaxConcurrency: 4},
+		Tools:  []salmonproto.Tool{{Name: "greet", InputSchema: json.RawMessage(`{"type":"object"}`)}},
+	}); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	f.Reconcile()
+
+	res, err := cs.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	names := map[string]bool{}
+	for _, tl := range res.Tools {
+		names[tl.Name] = true
+	}
+	if !names["echo-1__greet"] || names["echo-1__echo"] {
+		t.Fatalf("update not reflected (want greet, not echo): %v", names)
+	}
+}
+
 func TestFederationRelaysProgress(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
