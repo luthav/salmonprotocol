@@ -65,6 +65,12 @@ func (s *Session) Dispatch(ctx context.Context, tool string, input json.RawMessa
 		s.mu.Lock()
 		delete(s.tasks, taskID)
 		s.mu.Unlock()
+		// Best-effort: tell the worker to stop working on this task.
+		cp, _ := json.Marshal(salmonproto.CancelPayload{TaskID: taskID, Reason: ctx.Err().Error()})
+		select {
+		case s.out <- salmonproto.Envelope{V: 1, Type: salmonproto.TypeTaskCancel, ID: uuid.NewString(), Payload: cp}:
+		default:
+		}
 		return TaskOutcome{}, ctx.Err()
 	}
 }

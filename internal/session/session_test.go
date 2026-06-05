@@ -54,6 +54,36 @@ func TestDispatchRejectsAtCapacity(t *testing.T) {
 	}
 }
 
+func TestDispatchCancelNotifiesWorker(t *testing.T) {
+	out := make(chan salmonproto.Envelope, 8)
+	s := New("a", 0, out)
+	ctx, cancel := context.WithCancel(context.Background())
+
+	go func() { _, _ = s.Dispatch(ctx, "t", json.RawMessage(`{}`), nil) }()
+
+	disp := <-out // the task.dispatch
+	if disp.Type != salmonproto.TypeTaskDispatch {
+		t.Fatalf("expected dispatch, got %s", disp.Type)
+	}
+	cancel() // caller cancels (timeout/cancel) before the worker responds
+
+	select {
+	case env := <-out:
+		if env.Type != salmonproto.TypeTaskCancel {
+			t.Fatalf("expected task.cancel, got %s", env.Type)
+		}
+		var cp salmonproto.CancelPayload
+		_ = json.Unmarshal(env.Payload, &cp)
+		var dp salmonproto.DispatchPayload
+		_ = json.Unmarshal(disp.Payload, &dp)
+		if cp.TaskID != dp.TaskID {
+			t.Fatalf("cancel task_id %q != dispatch task_id %q", cp.TaskID, dp.TaskID)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no task.cancel sent to worker on context cancellation")
+	}
+}
+
 func TestDispatchStreamsProgress(t *testing.T) {
 	out := make(chan salmonproto.Envelope, 4)
 	s := New("sum-1", 0, out)
