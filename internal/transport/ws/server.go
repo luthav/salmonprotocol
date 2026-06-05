@@ -104,6 +104,27 @@ func (s *Server) handle(ctx context.Context, c *websocket.Conn) {
 		}
 	}()
 
+	// Heartbeat: ping the worker; if it stops answering, close. The read loop
+	// below then returns and the deferred Release evicts the worker.
+	go func() {
+		ticker := time.NewTicker(heartbeatIntervalS * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+				err := c.Ping(pctx)
+				cancel()
+				if err != nil {
+					_ = c.Close(websocket.StatusPolicyViolation, "heartbeat timeout")
+					return
+				}
+			}
+		}
+	}()
+
 	for {
 		env, err := s.read(ctx, c)
 		if err != nil {
