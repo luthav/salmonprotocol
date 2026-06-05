@@ -10,8 +10,9 @@ employees (workers) apply to a company (gateway), which admits them and routes w
   (MCP client)                             auth + registry + forward                     tools + tasks
 ```
 
-- **Worker** (south, per-language library) — connects, authenticates (ed25519
-  challenge-response), registers tools, executes dispatched tasks, streams progress.
+- **Worker** (south, per-language library) — connects, authenticates (pluggable:
+  ed25519 challenge-response by default, or nonce-bound HS256 JWT), registers tools,
+  executes dispatched tasks, streams progress.
 - **Gateway** (Go, zero business logic) — auth + dynamic registry + task forwarding.
   Exposes a `Dispatch(alias, tool, input, onProgress)` seam for the north (MCP) layer.
 - **Consumer** (north, an MCP client) — reads federated tools/context, decides routing.
@@ -41,6 +42,10 @@ Build a worker allowlist mapping `worker_id -> base64 ed25519 pubkey`:
 SALMON_ALLOWLIST=workers.allowlist.json ~/.local/go/bin/go run ./cmd/salmon-gateway
 # :8080 — south workers at /salmon, north MCP (Streamable HTTP) at /mcp
 # (set SALMON_DEBUG=1 to enable /debug/dispatch)
+#
+# Auth provider (pluggable): SALMON_AUTH=pubkey (default) reads SALMON_ALLOWLIST
+# (worker_id -> base64 ed25519 pubkey); SALMON_AUTH=jwt reads SALMON_JWT_SECRETS
+# (worker_id -> base64 HS256 secret), worker presents a nonce-bound JWT.
 ```
 
 Consumers connect to `/mcp` as a normal MCP client: every connected worker's tools

@@ -9,7 +9,8 @@ from salmon.worker import TaskContext, Worker
 def build_worker() -> Worker:
     seed = os.environ.get("SALMON_WORKER_KEY")
     kp = KeyPair.from_seed_b64(seed) if seed else KeyPair.generate()
-    w = Worker(worker_id="wrk_1", alias="echo-1", keypair=kp)
+    w = Worker(worker_id="wrk_1", alias="echo-1", keypair=kp,
+               jwt_secret_b64=os.environ.get("SALMON_JWT_SECRET"))
 
     @w.tool(description="Echo text back")
     async def echo(text: str, ctx: TaskContext) -> dict:

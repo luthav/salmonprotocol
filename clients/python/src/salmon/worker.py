@@ -1,10 +1,13 @@
 """Salmon Worker: declare context (tools) and serve dispatched tasks."""
 from __future__ import annotations
 
+import base64
 import inspect
+import time
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable
 
+import jwt as pyjwt
 import websockets
 
 from .auth import KeyPair
@@ -71,12 +74,24 @@ def _ctx_param_name(fn) -> str | None:
 class Worker:
     def __init__(self, worker_id: str, alias: str, version: str = "1.0.0",
                  tags: list[str] | None = None, max_concurrency: int = 1,
-                 cost_hint: float = 1.0, keypair: KeyPair | None = None):
+                 cost_hint: float = 1.0, keypair: KeyPair | None = None,
+                 jwt_secret_b64: str | None = None):
         self.spec = WorkerSpec(id=worker_id, alias=alias, version=version,
                                tags=tags or [], max_concurrency=max_concurrency,
                                cost_hint=cost_hint)
         self.keypair = keypair or KeyPair.generate()
+        self._jwt_secret = base64.b64decode(jwt_secret_b64) if jwt_secret_b64 else None
         self._tools: dict[str, _Registered] = {}
+
+    def _credential(self, nonce_b64: str) -> str:
+        """Produce the conn.auth credential for the challenge: a nonce-bound HS256
+        JWT when a shared secret is configured, otherwise an ed25519 signature."""
+        if self._jwt_secret is not None:
+            return pyjwt.encode(
+                {"sub": self.spec.id, "nonce": nonce_b64, "exp": int(time.time()) + 60},
+                self._jwt_secret, algorithm="HS256",
+            )
+        return self.keypair.sign(nonce_b64)
 
     def tool(self, description: str = ""):
         def deco(fn: Callable[..., Awaitable[Any]]):
@@ -142,8 +157,7 @@ class Worker:
             raise WorkerError(f"rejected: {ch.payload}")
         if ch.type != TYPE_CONN_CHALLENGE:
             raise WorkerError(f"expected challenge, got {ch.type}")
-        sig = self.keypair.sign(ch.payload["nonce"])
-        await conn.send(TYPE_CONN_AUTH, {"signature": sig})
+        await conn.send(TYPE_CONN_AUTH, {"signature": self._credential(ch.payload["nonce"])})
         welcome = await conn.recv()
         if welcome.type != TYPE_CONN_WELCOME:
             raise WorkerError(f"auth failed: {welcome.payload}")
