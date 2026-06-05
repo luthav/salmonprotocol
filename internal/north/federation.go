@@ -15,18 +15,29 @@ import (
 // Worker tools are federated as "alias__tool"; calls route to the owning worker via
 // gateway.Dispatch. AddTool/RemoveTools cause the SDK to emit tools/list_changed.
 type Federation struct {
-	gw      *gateway.Gateway
-	server  *mcp.Server
-	mu      sync.Mutex
-	current map[string]bool // set of MCP tool names currently registered
+	gw         *gateway.Gateway
+	server     *mcp.Server
+	mu         sync.Mutex
+	current    map[string]bool // set of MCP tool names currently registered
+	currentRes map[string]bool // set of per-worker resource URIs currently registered
 }
 
 func New(gw *gateway.Gateway) *Federation {
-	return &Federation{
-		gw:      gw,
-		server:  mcp.NewServer(&mcp.Implementation{Name: "salmon-gateway", Version: "v0.1.0"}, nil),
-		current: make(map[string]bool),
+	f := &Federation{
+		gw:         gw,
+		server:     mcp.NewServer(&mcp.Implementation{Name: "salmon-gateway", Version: "v0.1.0"}, nil),
+		current:    make(map[string]bool),
+		currentRes: make(map[string]bool),
 	}
+	// Static list resource: all connected workers, rendered live on read.
+	f.server.AddResource(
+		&mcp.Resource{URI: workersURI, Name: "workers", Description: "All connected Salmon workers", MIMEType: "application/json"},
+		func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+			body := workersListJSON(f.gw.Registry().List())
+			return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: workersURI, MIMEType: "application/json", Text: string(body)}}}, nil
+		},
+	)
+	return f
 }
 
 func (f *Federation) Server() *mcp.Server { return f.server }
@@ -66,6 +77,41 @@ func (f *Federation) Reconcile() {
 	if len(remove) > 0 {
 		f.server.RemoveTools(remove...)
 	}
+
+	// --- resources (one per worker) ---
+	desiredRes := map[string]string{} // uri -> alias
+	for _, e := range f.gw.Registry().List() {
+		desiredRes[workerURI(e.Worker.Alias)] = e.Worker.Alias
+	}
+	for uri, alias := range desiredRes {
+		if !f.currentRes[uri] {
+			f.addWorkerResource(uri, alias)
+			f.currentRes[uri] = true
+		}
+	}
+	var removeRes []string
+	for uri := range f.currentRes {
+		if _, ok := desiredRes[uri]; !ok {
+			removeRes = append(removeRes, uri)
+			delete(f.currentRes, uri)
+		}
+	}
+	if len(removeRes) > 0 {
+		f.server.RemoveResources(removeRes...)
+	}
+}
+
+func (f *Federation) addWorkerResource(uri, alias string) {
+	f.server.AddResource(
+		&mcp.Resource{URI: uri, Name: alias, Description: "Salmon worker context", MIMEType: "application/json"},
+		func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+			e, ok := f.gw.Registry().GetByAlias(alias)
+			if !ok {
+				return nil, mcp.ResourceNotFoundError(uri)
+			}
+			return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: uri, MIMEType: "application/json", Text: string(workerContextJSON(e))}}}, nil
+		},
+	)
 }
 
 func (f *Federation) addTool(name, alias string, t salmonproto.Tool) {

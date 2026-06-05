@@ -3,12 +3,14 @@ package north
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/salmonprotocol/gateway/internal/auth"
 	"github.com/salmonprotocol/gateway/internal/gateway"
+	"github.com/salmonprotocol/gateway/internal/registry"
 	"github.com/salmonprotocol/gateway/internal/session"
 	"github.com/salmonprotocol/gateway/pkg/salmonproto"
 )
@@ -158,6 +160,77 @@ func TestFederationEmitsListChangedOnJoin(t *testing.T) {
 	case <-changed:
 	case <-time.After(3 * time.Second):
 		t.Fatal("no tools/list_changed notification after worker joined")
+	}
+}
+
+func TestWorkerContextJSON(t *testing.T) {
+	e := registry.Entry{
+		Worker: salmonproto.Worker{ID: "id-a", Alias: "a", Version: "1.0.0", Tags: []string{"x"}, MaxConcurrency: 3, CostHint: 2},
+		Tools:  []salmonproto.Tool{{Name: "echo", Description: "d"}},
+	}
+	b := workerContextJSON(e)
+	var got map[string]any
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["alias"] != "a" || got["max_concurrency"].(float64) != 3 {
+		t.Fatalf("bad context: %s", b)
+	}
+	tools := got["tools"].([]any)
+	if tools[0].(map[string]any)["name"] != "echo" {
+		t.Fatalf("bad tools: %s", b)
+	}
+}
+
+func TestFederationExposesWorkerResources(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
+	admitFakeWorker(t, gw, "echo-1", "echo", false)
+	f := New(gw)
+	f.Reconcile()
+	cs := connectClient(t, ctx, f, nil)
+	defer cs.Close()
+
+	res, err := cs.ListResources(ctx, nil)
+	if err != nil {
+		t.Fatalf("list resources: %v", err)
+	}
+	uris := map[string]bool{}
+	for _, r := range res.Resources {
+		uris[r.URI] = true
+	}
+	if !uris["salmon://workers"] || !uris["salmon://workers/echo-1"] {
+		t.Fatalf("missing resources: %v", uris)
+	}
+
+	rr, err := cs.ReadResource(ctx, &mcp.ReadResourceParams{URI: "salmon://workers/echo-1"})
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if !strings.Contains(rr.Contents[0].Text, `"alias":"echo-1"`) {
+		t.Fatalf("bad resource body: %s", rr.Contents[0].Text)
+	}
+}
+
+func TestFederationResourceListChangedOnJoin(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
+	f := New(gw)
+	go f.Run(ctx)
+	changed := make(chan struct{}, 4)
+	opts := &mcp.ClientOptions{
+		ResourceListChangedHandler: func(context.Context, *mcp.ResourceListChangedRequest) { changed <- struct{}{} },
+	}
+	cs := connectClient(t, ctx, f, opts)
+	defer cs.Close()
+	time.Sleep(50 * time.Millisecond)
+	admitFakeWorker(t, gw, "echo-1", "echo", false)
+	select {
+	case <-changed:
+	case <-time.After(3 * time.Second):
+		t.Fatal("no resources/list_changed after worker joined")
 	}
 }
 
