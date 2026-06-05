@@ -1,0 +1,119 @@
+package ws
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/google/uuid"
+	"github.com/salmonprotocol/gateway/internal/gateway"
+	"github.com/salmonprotocol/gateway/internal/session"
+	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+)
+
+const heartbeatIntervalS = 20
+
+// Server is the south-facing WebSocket endpoint workers connect to.
+type Server struct{ gw *gateway.Gateway }
+
+func NewServer(gw *gateway.Gateway) *Server { return &Server{gw: gw} }
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{"salmon.v1"}})
+	if err != nil {
+		return
+	}
+	defer c.Close(websocket.StatusInternalError, "closing")
+	s.handle(r.Context(), c)
+}
+
+func (s *Server) write(ctx context.Context, c *websocket.Conn, typ string, payload any) error {
+	b, _ := json.Marshal(payload)
+	env := salmonproto.Envelope{V: 1, Type: typ, ID: uuid.NewString(), Ts: time.Now().Unix(), Payload: b}
+	raw, _ := salmonproto.Encode(env)
+	return c.Write(ctx, websocket.MessageText, raw)
+}
+
+func (s *Server) read(ctx context.Context, c *websocket.Conn) (salmonproto.Envelope, error) {
+	_, data, err := c.Read(ctx)
+	if err != nil {
+		return salmonproto.Envelope{}, err
+	}
+	return salmonproto.Decode(data)
+}
+
+func (s *Server) handle(ctx context.Context, c *websocket.Conn) {
+	// --- AUTHENTICATING ---
+	hello, err := s.read(ctx, c)
+	if err != nil || hello.Type != salmonproto.TypeConnHello {
+		return
+	}
+	var hp salmonproto.HelloPayload
+	_ = json.Unmarshal(hello.Payload, &hp)
+
+	nonce := make([]byte, 32)
+	_, _ = rand.Read(nonce)
+	_ = s.write(ctx, c, salmonproto.TypeConnChallenge, salmonproto.ChallengePayload{
+		Nonce: base64.StdEncoding.EncodeToString(nonce), ServerVersions: []int{1},
+	})
+
+	authMsg, err := s.read(ctx, c)
+	if err != nil || authMsg.Type != salmonproto.TypeConnAuth {
+		return
+	}
+	var ap salmonproto.AuthPayload
+	_ = json.Unmarshal(authMsg.Payload, &ap)
+	ok, err := s.gw.Auth().Verify(hp.WorkerID, nonce, ap.Signature)
+	if err != nil || !ok {
+		_ = s.write(ctx, c, salmonproto.TypeConnReject, salmonproto.RejectPayload{Code: "AUTH_FAILED", Reason: "signature/identity rejected"})
+		return
+	}
+	_ = s.write(ctx, c, salmonproto.TypeConnWelcome, salmonproto.WelcomePayload{
+		SessionID: uuid.NewString(), HeartbeatIntervalS: heartbeatIntervalS,
+	})
+
+	// --- ADMISSION ---
+	regMsg, err := s.read(ctx, c)
+	if err != nil || regMsg.Type != salmonproto.TypeWorkerRegister {
+		return
+	}
+	var rp salmonproto.RegisterPayload
+	_ = json.Unmarshal(regMsg.Payload, &rp)
+
+	out := make(chan salmonproto.Envelope, 32)
+	sess := session.New(rp.Worker.Alias, out)
+	if err := s.gw.Admit(rp, sess); err != nil {
+		_ = s.write(ctx, c, salmonproto.TypeWorkerReject, salmonproto.RejectPayload{Code: "ALIAS_TAKEN", Reason: err.Error()})
+		return
+	}
+	defer s.gw.Release(rp.Worker.Alias)
+	_ = s.write(ctx, c, salmonproto.TypeWorkerWelcome, struct{}{})
+
+	// --- ACTIVE: pump out->socket and socket->session ---
+	go func() {
+		for env := range out {
+			env.Ts = time.Now().Unix()
+			raw, _ := salmonproto.Encode(env)
+			if c.Write(ctx, websocket.MessageText, raw) != nil {
+				return
+			}
+		}
+	}()
+
+	for {
+		env, err := s.read(ctx, c)
+		if err != nil {
+			return
+		}
+		switch env.Type {
+		case salmonproto.TypeSysPing:
+			_ = s.write(ctx, c, salmonproto.TypeSysPong, struct{}{})
+		default:
+			sess.HandleInbound(env)
+		}
+	}
+}
