@@ -44,7 +44,9 @@ SALMON_ALLOWLIST=workers.allowlist.json ~/.local/go/bin/go run ./cmd/salmon-gate
 ```
 
 Consumers connect to `/mcp` as a normal MCP client: every connected worker's tools
-appear as `alias__tool`, and `tools/list_changed` fires as workers join/leave.
+appear as `alias__tool`, worker context is readable as MCP resources
+(`salmon://workers`, `salmon://workers/{alias}`), and `tools/list_changed` +
+`resources/list_changed` fire as workers join/leave.
 
 ## Write a worker
 
@@ -77,5 +79,6 @@ make test-int
   streaming progress, dynamic registry, Python worker library, cross-language e2e.
 - **M2 — north MCP** ✅ done: Gateway as a federated MCP server (tools + alias
   namespacing + routing + streaming progress relay + dynamic `tools/list_changed`).
-- **M3 — context & dynamic**: MCP resources for worker context, `list_changed`
-  notifications, reconnect/heartbeat-eviction polish.
+- **M3 — context & dynamic** ✅ done: MCP resources for worker context
+  (`salmon://workers`, `salmon://workers/{alias}`), `resources/list_changed`,
+  server-side heartbeat eviction of unresponsive workers.
