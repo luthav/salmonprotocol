@@ -1,0 +1,67 @@
+package session
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+)
+
+func TestDispatchReceivesResult(t *testing.T) {
+	out := make(chan salmonproto.Envelope, 4)
+	s := New("sum-1", out)
+
+	resultCh := make(chan TaskOutcome, 1)
+	go func() {
+		oc, _ := s.Dispatch(context.Background(), "summarize", json.RawMessage(`{"text":"hi"}`), nil)
+		resultCh <- oc
+	}()
+
+	disp := <-out
+	if disp.Type != salmonproto.TypeTaskDispatch {
+		t.Fatalf("expected dispatch, got %s", disp.Type)
+	}
+	var dp salmonproto.DispatchPayload
+	_ = json.Unmarshal(disp.Payload, &dp)
+
+	res, _ := json.Marshal(salmonproto.ResultPayload{TaskID: dp.TaskID, Result: json.RawMessage(`{"ok":true}`)})
+	s.HandleInbound(salmonproto.Envelope{Type: salmonproto.TypeTaskResult, Payload: res})
+
+	select {
+	case oc := <-resultCh:
+		if oc.Err != nil {
+			t.Fatalf("unexpected err: %v", oc.Err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("dispatch did not return")
+	}
+}
+
+func TestDispatchStreamsProgress(t *testing.T) {
+	out := make(chan salmonproto.Envelope, 4)
+	s := New("sum-1", out)
+	seen := make(chan float64, 4)
+	go func() {
+		_, _ = s.Dispatch(context.Background(), "summarize",
+			json.RawMessage(`{}`), func(p salmonproto.ProgressPayload) { seen <- p.Progress })
+	}()
+	disp := <-out
+	var dp salmonproto.DispatchPayload
+	_ = json.Unmarshal(disp.Payload, &dp)
+
+	prog, _ := json.Marshal(salmonproto.ProgressPayload{TaskID: dp.TaskID, Progress: 0.5})
+	s.HandleInbound(salmonproto.Envelope{Type: salmonproto.TypeTaskProgress, Payload: prog})
+	res, _ := json.Marshal(salmonproto.ResultPayload{TaskID: dp.TaskID, Result: json.RawMessage(`{}`)})
+	s.HandleInbound(salmonproto.Envelope{Type: salmonproto.TypeTaskResult, Payload: res})
+
+	select {
+	case got := <-seen:
+		if got != 0.5 {
+			t.Fatalf("expected progress 0.5, got %v", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no progress received")
+	}
+}
