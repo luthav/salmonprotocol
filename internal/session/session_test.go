@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -11,7 +12,7 @@ import (
 
 func TestDispatchReceivesResult(t *testing.T) {
 	out := make(chan salmonproto.Envelope, 4)
-	s := New("sum-1", out)
+	s := New("sum-1", 0, out)
 
 	resultCh := make(chan TaskOutcome, 1)
 	go func() {
@@ -39,9 +40,23 @@ func TestDispatchReceivesResult(t *testing.T) {
 	}
 }
 
+func TestDispatchRejectsAtCapacity(t *testing.T) {
+	out := make(chan salmonproto.Envelope, 4)
+	s := New("sum-1", 1, out) // capacity of 1
+
+	// First dispatch occupies the only slot and never resolves.
+	go func() { _, _ = s.Dispatch(context.Background(), "t", json.RawMessage(`{}`), nil) }()
+	<-out // guarantees the first task is registered (send happens after registration)
+
+	_, err := s.Dispatch(context.Background(), "t", json.RawMessage(`{}`), nil)
+	if !errors.Is(err, ErrNoCapacity) {
+		t.Fatalf("expected ErrNoCapacity, got %v", err)
+	}
+}
+
 func TestDispatchStreamsProgress(t *testing.T) {
 	out := make(chan salmonproto.Envelope, 4)
-	s := New("sum-1", out)
+	s := New("sum-1", 0, out)
 	seen := make(chan float64, 4)
 	go func() {
 		_, _ = s.Dispatch(context.Background(), "summarize",

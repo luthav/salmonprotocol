@@ -85,7 +85,7 @@ func (s *Server) handle(ctx context.Context, c *websocket.Conn) {
 	_ = json.Unmarshal(regMsg.Payload, &rp)
 
 	out := make(chan salmonproto.Envelope, 32)
-	sess := session.New(rp.Worker.Alias, out)
+	sess := session.New(rp.Worker.Alias, rp.Worker.MaxConcurrency, out)
 	if err := s.gw.Admit(rp, sess); err != nil {
 		_ = s.write(ctx, c, salmonproto.TypeWorkerReject, salmonproto.RejectPayload{Code: "ALIAS_TAKEN", Reason: err.Error()})
 		return

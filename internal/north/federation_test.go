@@ -20,11 +20,11 @@ import (
 func admitFakeWorker(t *testing.T, gw *gateway.Gateway, alias, tool string, withProgress bool) {
 	t.Helper()
 	out := make(chan salmonproto.Envelope, 16)
-	sess := session.New(alias, out)
 	rp := salmonproto.RegisterPayload{
 		Worker: salmonproto.Worker{ID: "id-" + alias, Alias: alias, MaxConcurrency: 4},
 		Tools:  []salmonproto.Tool{{Name: tool, Description: "d", InputSchema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}}}`)}},
 	}
+	sess := session.New(alias, rp.Worker.MaxConcurrency, out)
 	if err := gw.Admit(rp, sess); err != nil {
 		t.Fatalf("admit: %v", err)
 	}

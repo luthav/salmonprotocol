@@ -3,11 +3,16 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sync"
 
 	"github.com/google/uuid"
 	"github.com/salmonprotocol/gateway/pkg/salmonproto"
 )
+
+// ErrNoCapacity is returned by Dispatch when the worker is already running
+// max_concurrency tasks.
+var ErrNoCapacity = errors.New("NO_CAPACITY")
 
 // ProgressFunc receives streamed progress updates for a dispatched task.
 type ProgressFunc func(salmonproto.ProgressPayload)
@@ -26,14 +31,16 @@ type pending struct {
 // Session represents one admitted worker connection. It owns the outbound channel
 // and correlates dispatched tasks to their progress/result/error messages.
 type Session struct {
-	Alias string
-	out   chan<- salmonproto.Envelope
-	mu    sync.Mutex
-	tasks map[string]*pending
+	Alias          string
+	maxConcurrency int
+	out            chan<- salmonproto.Envelope
+	mu             sync.Mutex
+	tasks          map[string]*pending
 }
 
-func New(alias string, out chan<- salmonproto.Envelope) *Session {
-	return &Session{Alias: alias, out: out, tasks: make(map[string]*pending)}
+// New creates a session. maxConcurrency <= 0 means unlimited.
+func New(alias string, maxConcurrency int, out chan<- salmonproto.Envelope) *Session {
+	return &Session{Alias: alias, maxConcurrency: maxConcurrency, out: out, tasks: make(map[string]*pending)}
 }
 
 // Dispatch sends a task to the worker and blocks until a result/error arrives or ctx ends.
@@ -41,6 +48,10 @@ func (s *Session) Dispatch(ctx context.Context, tool string, input json.RawMessa
 	taskID := uuid.NewString()
 	p := &pending{onProgress: onProgress, done: make(chan TaskOutcome, 1)}
 	s.mu.Lock()
+	if s.maxConcurrency > 0 && len(s.tasks) >= s.maxConcurrency {
+		s.mu.Unlock()
+		return TaskOutcome{}, ErrNoCapacity
+	}
 	s.tasks[taskID] = p
 	s.mu.Unlock()
 
