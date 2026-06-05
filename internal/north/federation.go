@@ -1,0 +1,133 @@
+package north
+
+import (
+	"context"
+	"encoding/json"
+	"sync"
+
+	"github.com/google/jsonschema-go/jsonschema"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/salmonprotocol/gateway/internal/gateway"
+	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+)
+
+// Federation exposes the gateway's connected workers as a single dynamic MCP server.
+// Worker tools are federated as "alias__tool"; calls route to the owning worker via
+// gateway.Dispatch. AddTool/RemoveTools cause the SDK to emit tools/list_changed.
+type Federation struct {
+	gw      *gateway.Gateway
+	server  *mcp.Server
+	mu      sync.Mutex
+	current map[string]bool // set of MCP tool names currently registered
+}
+
+func New(gw *gateway.Gateway) *Federation {
+	return &Federation{
+		gw:      gw,
+		server:  mcp.NewServer(&mcp.Implementation{Name: "salmon-gateway", Version: "v0.1.0"}, nil),
+		current: make(map[string]bool),
+	}
+}
+
+func (f *Federation) Server() *mcp.Server { return f.server }
+
+func toolName(alias, tool string) string { return alias + "__" + tool }
+
+// Reconcile diffs the registry's federated tool set against what the MCP server
+// currently exposes, adding new tools and removing departed ones.
+func (f *Federation) Reconcile() {
+	type desiredTool struct {
+		alias string
+		tool  salmonproto.Tool
+	}
+	desired := map[string]desiredTool{}
+	for _, e := range f.gw.Registry().List() {
+		for _, t := range e.Tools {
+			desired[toolName(e.Worker.Alias, t.Name)] = desiredTool{alias: e.Worker.Alias, tool: t}
+		}
+	}
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	for name, d := range desired {
+		if !f.current[name] {
+			f.addTool(name, d.alias, d.tool)
+			f.current[name] = true
+		}
+	}
+	var remove []string
+	for name := range f.current {
+		if _, ok := desired[name]; !ok {
+			remove = append(remove, name)
+			delete(f.current, name)
+		}
+	}
+	if len(remove) > 0 {
+		f.server.RemoveTools(remove...)
+	}
+}
+
+func (f *Federation) addTool(name, alias string, t salmonproto.Tool) {
+	schema := &jsonschema.Schema{Type: "object"}
+	if len(t.InputSchema) > 0 {
+		var s jsonschema.Schema
+		if json.Unmarshal(t.InputSchema, &s) == nil {
+			schema = &s
+			if schema.Type == "" {
+				schema.Type = "object"
+			}
+		}
+	}
+	mcpTool := &mcp.Tool{Name: name, Description: t.Description, InputSchema: schema}
+	workerTool := t.Name
+	f.server.AddTool(mcpTool, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		return f.dispatch(ctx, alias, workerTool, req)
+	})
+}
+
+func (f *Federation) dispatch(ctx context.Context, alias, tool string, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	input := req.Params.Arguments
+	if len(input) == 0 {
+		input = json.RawMessage(`{}`)
+	}
+
+	token := req.Params.GetProgressToken()
+	onProgress := func(p salmonproto.ProgressPayload) {
+		if token == nil {
+			return
+		}
+		params := &mcp.ProgressNotificationParams{ProgressToken: token, Progress: p.Progress, Message: p.Message}
+		if p.Total != nil {
+			params.Total = *p.Total
+		}
+		_ = req.Session.NotifyProgress(ctx, params)
+	}
+
+	oc, err := f.gw.Dispatch(ctx, alias, tool, input, onProgress)
+	if err != nil {
+		return errorResult(err.Error()), nil
+	}
+	if oc.Err != nil {
+		return errorResult(oc.Err.Code + ": " + oc.Err.Message), nil
+	}
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(oc.Result)}}}, nil
+}
+
+func errorResult(msg string) *mcp.CallToolResult {
+	return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: msg}}}
+}
+
+// Run reconciles once, then on every registry change until ctx is cancelled.
+func (f *Federation) Run(ctx context.Context) {
+	ch := f.gw.Registry().Subscribe()
+	f.Reconcile()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ch:
+			f.Reconcile()
+		}
+	}
+}
