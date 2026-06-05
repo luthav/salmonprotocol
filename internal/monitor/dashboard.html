@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Salmon Gateway · Monitor</title>
+<style>
+  :root {
+    --bg: #0e1116; --panel: #161b22; --border: #232a33; --fg: #e6edf3;
+    --muted: #8b949e; --accent: #ff6b4a; --ok: #3fb950; --chip: #21262d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px; justify-content: space-between;
+    padding: 16px 24px; border-bottom: 1px solid var(--border); background: var(--panel);
+  }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  header h1 .salmon { color: var(--accent); }
+  .status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.live { background: var(--ok); box-shadow: 0 0 0 3px rgba(63,185,80,.18); }
+  .dot.down { background: var(--accent); box-shadow: 0 0 0 3px rgba(255,107,74,.18); }
+  main { padding: 24px; max-width: 1100px; margin: 0 auto; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; }
+  .card .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  .card .value { font-size: 30px; font-weight: 700; margin-top: 6px; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel);
+          border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .6px; font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  td.alias { font-weight: 650; color: var(--fg); }
+  .chip { display: inline-block; background: var(--chip); border: 1px solid var(--border);
+          border-radius: 999px; padding: 2px 10px; font-size: 12px; margin: 2px 4px 2px 0; }
+  .chip.tool { color: #79c0ff; }
+  .muted { color: var(--muted); }
+  .empty { text-align: center; color: var(--muted); padding: 40px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1><span class="salmon">●</span> Salmon Gateway · Monitor</h1>
+    <div class="status">
+      <span id="dot" class="dot"></span>
+      <span id="statusText">connecting…</span>
+      <span id="updated" class="muted"></span>
+    </div>
+  </header>
+  <main>
+    <div class="cards">
+      <div class="card"><div class="label">Connected workers</div><div class="value" id="workerCount">—</div></div>
+      <div class="card"><div class="label">Federated tools</div><div class="value" id="toolCount">—</div></div>
+      <div class="card"><div class="label">Refresh</div><div class="value" id="refresh">2s</div></div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Alias</th><th>ID</th><th>Version</th><th>Tags</th><th>Max conc.</th><th>Cost</th><th>Tools</th></tr>
+      </thead>
+      <tbody id="rows"><tr><td class="empty" colspan="7">loading…</td></tr></tbody>
+    </table>
+  </main>
+<script>
+const $ = (id) => document.getElementById(id);
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+async function tick() {
+  try {
+    const res = await fetch('/api/workers', { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    $('dot').className = 'dot live';
+    $('statusText').textContent = 'live';
+    $('updated').textContent = '· ' + new Date().toLocaleTimeString();
+    $('workerCount').textContent = data.worker_count;
+    $('toolCount').textContent = data.tool_count;
+
+    const rows = $('rows');
+    if (!data.workers || data.workers.length === 0) {
+      rows.innerHTML = '<tr><td class="empty" colspan="7">No workers connected.</td></tr>';
+      return;
+    }
+    rows.innerHTML = data.workers.map(w => `
+      <tr>
+        <td class="alias">${esc(w.alias)}</td>
+        <td class="muted">${esc(w.id)}</td>
+        <td>${esc(w.version)}</td>
+        <td>${(w.tags||[]).map(t => `<span class="chip">${esc(t)}</span>`).join('') || '<span class="muted">—</span>'}</td>
+        <td>${w.max_concurrency}</td>
+        <td>${w.cost_hint}</td>
+        <td>${(w.tools||[]).map(t => `<span class="chip tool">${esc(t)}</span>`).join('')}</td>
+      </tr>`).join('');
+  } catch (e) {
+    $('dot').className = 'dot down';
+    $('statusText').textContent = 'gateway unreachable';
+  }
+}
+tick();
+setInterval(tick, 2000);
+</script>
+</body>
+</html>

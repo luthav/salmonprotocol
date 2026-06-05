@@ -40,7 +40,8 @@ Build a worker allowlist mapping `worker_id -> base64 ed25519 pubkey`:
 
 ```bash
 SALMON_ALLOWLIST=workers.allowlist.json ~/.local/go/bin/go run ./cmd/salmon-gateway
-# :8080 — south workers at /salmon, north MCP (Streamable HTTP) at /mcp
+# :8080 — south workers at /salmon, north MCP (Streamable HTTP) at /mcp,
+#         monitor dashboard at / (+ JSON state at /api/workers)
 # (set SALMON_DEBUG=1 to enable /debug/dispatch)
 #
 # Auth provider (pluggable): SALMON_AUTH=pubkey (default) reads SALMON_ALLOWLIST
