@@ -1,0 +1,139 @@
+"""Salmon Worker: declare context (tools) and serve dispatched tasks."""
+from __future__ import annotations
+
+import inspect
+from dataclasses import dataclass
+from typing import Any, Awaitable, Callable
+
+import websockets
+
+from .auth import KeyPair
+from .protocol import (
+    RegisterPayload,
+    Tool,
+    Worker as WorkerSpec,
+    TYPE_CONN_AUTH,
+    TYPE_CONN_CHALLENGE,
+    TYPE_CONN_HELLO,
+    TYPE_CONN_REJECT,
+    TYPE_CONN_WELCOME,
+    TYPE_SYS_PING,
+    TYPE_SYS_PONG,
+    TYPE_TASK_DISPATCH,
+    TYPE_TASK_ERROR,
+    TYPE_TASK_PROGRESS,
+    TYPE_TASK_RESULT,
+    TYPE_WORKER_REGISTER,
+    TYPE_WORKER_WELCOME,
+)
+from .transport import Connection
+
+_PY_TO_JSON = {str: "string", int: "integer", float: "number", bool: "boolean"}
+
+
+class WorkerError(Exception):
+    pass
+
+
+@dataclass
+class _Registered:
+    fn: Callable[..., Awaitable[Any]]
+    tool: Tool
+
+
+class Worker:
+    def __init__(self, worker_id: str, alias: str, version: str = "1.0.0",
+                 tags: list[str] | None = None, max_concurrency: int = 1,
+                 cost_hint: float = 1.0, keypair: KeyPair | None = None):
+        self.spec = WorkerSpec(id=worker_id, alias=alias, version=version,
+                               tags=tags or [], max_concurrency=max_concurrency,
+                               cost_hint=cost_hint)
+        self.keypair = keypair or KeyPair.generate()
+        self._tools: dict[str, _Registered] = {}
+
+    def tool(self, description: str = ""):
+        def deco(fn: Callable[..., Awaitable[Any]]):
+            schema = self._schema_from_signature(fn)
+            self._tools[fn.__name__] = _Registered(
+                fn=fn, tool=Tool(name=fn.__name__, description=description, inputSchema=schema))
+            return fn
+        return deco
+
+    def _schema_from_signature(self, fn) -> dict[str, Any]:
+        props: dict[str, Any] = {}
+        required: list[str] = []
+        for name, p in inspect.signature(fn).parameters.items():
+            json_type = _PY_TO_JSON.get(p.annotation, "string")
+            props[name] = {"type": json_type}
+            if p.default is inspect.Parameter.empty:
+                required.append(name)
+        return {"type": "object", "properties": props, "required": required}
+
+    def list_tools(self) -> list[Tool]:
+        return [r.tool for r in self._tools.values()]
+
+    def register_payload(self) -> RegisterPayload:
+        return RegisterPayload(worker=self.spec, tools=self.list_tools())
+
+    async def emit_progress(self, conn: Connection, task_id: str, progress: float,
+                            total: float | None = None, message: str | None = None) -> None:
+        payload: dict[str, Any] = {"task_id": task_id, "progress": progress}
+        if total is not None:
+            payload["total"] = total
+        if message is not None:
+            payload["message"] = message
+        await conn.send(TYPE_TASK_PROGRESS, payload)
+
+    async def _handle_dispatch(self, conn: Connection, env) -> None:
+        task_id = env.payload["task_id"]
+        tool_name = env.payload["tool"]
+        args = env.payload.get("input", {})
+        reg = self._tools.get(tool_name)
+        if reg is None:
+            await conn.send(TYPE_TASK_ERROR, {"task_id": task_id, "code": "TOOL_ERROR",
+                                              "message": f"unknown tool {tool_name}"})
+            return
+        try:
+            result = await reg.fn(**args)
+            await conn.send(TYPE_TASK_RESULT, {"task_id": task_id, "result": result})
+        except TypeError as e:
+            await conn.send(TYPE_TASK_ERROR, {"task_id": task_id, "code": "BAD_INPUT", "message": str(e)})
+        except Exception as e:  # noqa: BLE001
+            await conn.send(TYPE_TASK_ERROR, {"task_id": task_id, "code": "TOOL_ERROR", "message": str(e)})
+
+    async def connect_and_run(self, url: str) -> None:
+        async with websockets.connect(url, subprotocols=["salmon.v1"]) as ws:
+            await self._run_with_ws(ws)
+
+    async def _run_with_ws(self, ws) -> None:
+        conn = Connection(ws)
+        # CONNECTING / AUTHENTICATING
+        await conn.send(TYPE_CONN_HELLO, {
+            "worker_id": self.spec.id, "alias": self.spec.alias,
+            "pubkey": self.keypair.pubkey_b64(), "proto_versions": [1],
+        })
+        ch = await conn.recv()
+        if ch.type == TYPE_CONN_REJECT:
+            raise WorkerError(f"rejected: {ch.payload}")
+        if ch.type != TYPE_CONN_CHALLENGE:
+            raise WorkerError(f"expected challenge, got {ch.type}")
+        sig = self.keypair.sign(ch.payload["nonce"])
+        await conn.send(TYPE_CONN_AUTH, {"signature": sig})
+        welcome = await conn.recv()
+        if welcome.type != TYPE_CONN_WELCOME:
+            raise WorkerError(f"auth failed: {welcome.payload}")
+        # ADMISSION
+        await conn.send(TYPE_WORKER_REGISTER, self.register_payload().model_dump())
+        admit = await conn.recv()
+        if admit.type != TYPE_WORKER_WELCOME:
+            raise WorkerError(f"admission failed: {admit.payload}")
+        # ACTIVE
+        await self._serve(conn)
+
+    async def _serve(self, conn: Connection) -> None:
+        while True:
+            env = await conn.recv()
+            if env.type == TYPE_TASK_DISPATCH:
+                await self._handle_dispatch(conn, env)
+            elif env.type == TYPE_SYS_PING:
+                await conn.send(TYPE_SYS_PONG, {})
