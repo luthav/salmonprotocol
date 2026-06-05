@@ -6,8 +6,8 @@ context and exposes it to consumers as a dynamic MCP server. Like an "inverted M
 employees (workers) apply to a company (gateway), which admits them and routes work.
 
 ```
-  Consumer  ──MCP (north, M2)──▶  Gateway (Go)  ◀──Salmon/WebSocket (south)──  Worker (Python)
-  (MCP client)                    auth + registry + forward                    tools + tasks
+  Consumer  ──MCP Streamable HTTP /mcp──▶  Gateway (Go)  ◀──Salmon/WebSocket /salmon──  Worker (Python)
+  (MCP client)                             auth + registry + forward                     tools + tasks
 ```
 
 - **Worker** (south, per-language library) — connects, authenticates (ed25519
@@ -39,8 +39,12 @@ Build a worker allowlist mapping `worker_id -> base64 ed25519 pubkey`:
 
 ```bash
 SALMON_ALLOWLIST=workers.allowlist.json ~/.local/go/bin/go run ./cmd/salmon-gateway
-# listens on :8080, south endpoint /salmon  (set SALMON_DEBUG=1 to enable /debug/dispatch)
+# :8080 — south workers at /salmon, north MCP (Streamable HTTP) at /mcp
+# (set SALMON_DEBUG=1 to enable /debug/dispatch)
 ```
+
+Consumers connect to `/mcp` as a normal MCP client: every connected worker's tools
+appear as `alias__tool`, and `tools/list_changed` fires as workers join/leave.
 
 ## Write a worker
 
@@ -69,9 +73,9 @@ make test-int
 
 ## Roadmap
 
-- **M1 — south + foundation** (this milestone): pubkey auth, registration, dispatch +
+- **M1 — south + foundation** ✅ done: pubkey auth, registration, dispatch +
   streaming progress, dynamic registry, Python worker library, cross-language e2e.
-- **M2 — north MCP**: Gateway as a federated MCP server (tools + alias namespacing +
-  routing + progress relay).
+- **M2 — north MCP** ✅ done: Gateway as a federated MCP server (tools + alias
+  namespacing + routing + streaming progress relay + dynamic `tools/list_changed`).
 - **M3 — context & dynamic**: MCP resources for worker context, `list_changed`
   notifications, reconnect/heartbeat-eviction polish.
