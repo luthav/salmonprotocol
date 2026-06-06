@@ -12,3 +12,5 @@ clients/typescript/node_modules/
 clients/typescript/dist/
 *.tsbuildinfo
 package-lock.json
+/workers.allowlist.json
+/workers.jwt.json
