@@ -1,0 +1,65 @@
+# Dev/demo stack: gateway + a Python worker + a TypeScript worker.
+# An init "keygen" service auto-provisions ed25519 keys into a shared volume,
+# then the gateway and workers read from it.
+# For production: drop the keygen service and mount your own allowlist (see DEPLOYMENT.md).
+services:
+  # One-shot: provision per-worker seeds + allowlist.json into the shared volume.
+  keygen:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: salmon/gateway
+    entrypoint: ["/usr/local/bin/salmon-keygen", "-workers", "wrk_py wrk_ts", "-dir", "/keys"]
+    volumes:
+      - keys:/keys
+
+  gateway:
+    image: salmon/gateway
+    depends_on:
+      keygen:
+        condition: service_completed_successfully
+    environment:
+      SALMON_ADDR: ":8080"
+      SALMON_ALLOWLIST: "/keys/allowlist.json"
+      SALMON_DEBUG: "1"
+    volumes:
+      - keys:/keys:ro
+    ports:
+      - "8080:8080"   # / (monitor), /mcp (north), /salmon (south)
+
+  worker-python:
+    build:
+      context: ./clients/python
+      dockerfile: Dockerfile
+    image: salmon/worker-python
+    depends_on: [gateway]
+    environment:
+      SALMON_ID: wrk_py
+      SALMON_ALIAS: echo-py
+      SALMON_URL: ws://gateway:8080/salmon
+    volumes:
+      - keys:/keys:ro
+    command: >
+      sh -c 'until [ -f /keys/wrk_py.seed ]; do sleep 0.5; done;
+             SALMON_WORKER_KEY=$$(cat /keys/wrk_py.seed)
+             uv run python examples/echo_worker.py'
+
+  worker-typescript:
+    build:
+      context: ./clients/typescript
+      dockerfile: Dockerfile
+    image: salmon/worker-typescript
+    depends_on: [gateway]
+    environment:
+      SALMON_ID: wrk_ts
+      SALMON_ALIAS: echo-ts
+      SALMON_URL: ws://gateway:8080/salmon
+    volumes:
+      - keys:/keys:ro
+    command: >
+      sh -c 'until [ -f /keys/wrk_ts.seed ]; do sleep 0.5; done;
+             SALMON_WORKER_KEY=$$(cat /keys/wrk_ts.seed)
+             npx tsx examples/echoWorker.ts'
+
+volumes:
+  keys:

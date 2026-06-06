@@ -54,10 +54,15 @@ not the Gateway — so the Gateway stays pure infrastructure with **zero busines
 - [Monitoring](#monitoring)
 - [Project layout](#project-layout)
 - [Development & testing](#development--testing)
+- [Deployment (Docker)](DEPLOYMENT.md) · [Client Wiki](docs/wiki/Home.md)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing) · [Security](#security) · [License](#license)
 
 ## Quick start
+
+> **Just want to see it run?** With Docker: `docker compose up --build`, then open
+> http://localhost:8080/. See [DEPLOYMENT.md](DEPLOYMENT.md) for the full container guide and
+> the [client wiki](docs/wiki/Home.md) for building workers in Python or TypeScript.
 
 **Prerequisites:** Go 1.23+, and for clients Python 3.12+ (with [uv](https://docs.astral.sh/uv/)) or Node 20+.
 

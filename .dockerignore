@@ -1,0 +1,14 @@
+.git
+.github
+docs
+clients/typescript/node_modules
+clients/typescript/dist
+clients/python/.venv
+**/__pycache__
+**/.pytest_cache
+*.tsbuildinfo
+salmon-monitor.png
+.playwright-mcp
+/keys
+workers.allowlist.json
+workers.jwt.json
