@@ -39,6 +39,7 @@ func New(gw *gateway.Gateway) *Federation {
 			return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: workersURI, MIMEType: "application/json", Text: string(body)}}}, nil
 		},
 	)
+	f.registerMetaTools()
 	return f
 }
 
@@ -135,13 +136,14 @@ func (f *Federation) addTool(name, alias string, t salmonproto.Tool) {
 }
 
 func (f *Federation) dispatch(ctx context.Context, alias, tool string, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	input := req.Params.Arguments
-	if len(input) == 0 {
-		input = json.RawMessage(`{}`)
-	}
+	return f.runTask(ctx, alias, tool, req.Params.Arguments, f.progressForwarder(ctx, req))
+}
 
+// progressForwarder returns an onProgress callback that relays worker progress to
+// the calling MCP session (no-op if the consumer supplied no progress token).
+func (f *Federation) progressForwarder(ctx context.Context, req *mcp.CallToolRequest) func(salmonproto.ProgressPayload) {
 	token := req.Params.GetProgressToken()
-	onProgress := func(p salmonproto.ProgressPayload) {
+	return func(p salmonproto.ProgressPayload) {
 		if token == nil {
 			return
 		}
@@ -151,7 +153,14 @@ func (f *Federation) dispatch(ctx context.Context, alias, tool string, req *mcp.
 		}
 		_ = req.Session.NotifyProgress(ctx, params)
 	}
+}
 
+// runTask dispatches one task to a worker and maps the outcome to a CallToolResult.
+// Shared by the federated alias__tool handlers and the invoke_worker meta-tool.
+func (f *Federation) runTask(ctx context.Context, alias, tool string, input json.RawMessage, onProgress func(salmonproto.ProgressPayload)) (*mcp.CallToolResult, error) {
+	if len(input) == 0 {
+		input = json.RawMessage(`{}`)
+	}
 	oc, err := f.gw.Dispatch(ctx, alias, tool, input, onProgress)
 	if err != nil {
 		return errorResult(classifyErr(err), err.Error()), nil

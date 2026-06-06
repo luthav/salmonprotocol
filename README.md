@@ -39,6 +39,8 @@ not the Gateway — so the Gateway stays pure infrastructure with **zero busines
 - 🔐 **Pluggable auth** — ed25519 challenge-response (default) or nonce-bound HS256 JWT; optional **mTLS**.
 - 🧰 **MCP-native north side** — the Gateway *is* a dynamic MCP server: worker tools appear as
   `alias__tool`, worker context as resources (`salmon://workers`), with live `tools/list_changed`.
+  Plus fixed meta-tools — `get_connected_workers`, `invoke_worker`, and `invoke_workers`
+  (parallel scatter-gather) — for explicit, scalable orchestration.
 - 🌊 **Streaming progress** relayed end-to-end (worker → gateway → MCP `notifications/progress`).
 - 🌍 **Polyglot** — reference client libraries in **Python** and **TypeScript**, both interop with the same Go gateway.
 - 📊 **Built-in monitor** — read-only dashboard at `/`, JSON at `/api/workers`, Prometheus `/metrics`.
