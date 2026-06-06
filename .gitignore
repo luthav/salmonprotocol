@@ -8,3 +8,7 @@ __pycache__/
 gw
 salmon-monitor.png
 .playwright-mcp/
+clients/typescript/node_modules/
+clients/typescript/dist/
+*.tsbuildinfo
+package-lock.json

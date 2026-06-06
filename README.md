@@ -27,7 +27,8 @@ pkg/salmonproto/     Go wire types (envelope + messages)
 internal/            Go gateway: auth, registry, session, transport/ws, gateway
 cmd/salmon-gateway/  Gateway entrypoint
 clients/python/      Python worker library (src/salmon) + examples + tests
-tests/integration/   Cross-language e2e (Go gateway + Python worker)
+clients/typescript/  TypeScript worker library (src) + examples + vitest
+tests/integration/   Cross-language e2e (Go gateway ↔ Python & TypeScript workers)
 ```
 
 ## Run the gateway
@@ -68,6 +69,16 @@ async def echo(text: str) -> dict:
     return {"echo": text}
 
 await w.connect_and_run("ws://127.0.0.1:8080/salmon")
+```
+
+TypeScript ([`clients/typescript/examples/echoWorker.ts`](clients/typescript/examples/echoWorker.ts)):
+
+```ts
+import { Worker } from "@salmon/client";
+
+const w = new Worker({ workerId: "wrk_ts", alias: "echo-ts" });
+w.tool({ name: "echo", description: "Echo text back" }, async (args) => ({ echo: args.text }));
+await w.connectAndRun("ws://127.0.0.1:8080/salmon");
 ```
 
 ## Test

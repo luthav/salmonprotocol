@@ -21,6 +21,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
       - name: Go build
         run: go build ./...
 
@@ -38,5 +43,12 @@ jobs:
         working-directory: clients/python
         run: uv run pytest -q
 
-      - name: Cross-language integration test
+      - name: TypeScript client install + typecheck + tests
+        working-directory: clients/typescript
+        run: |
+          npm install
+          npx tsc --noEmit
+          npx vitest run
+
+      - name: Cross-language integration tests (Python + TypeScript workers)
         run: uv run --project clients/python pytest tests/integration/ -m integration -v
