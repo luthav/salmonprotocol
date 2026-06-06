@@ -31,8 +31,9 @@ The client libraries run this whole handshake for you in a single `connectAndRun
 
 ## Tools (your context)
 
-A tool is a named capability with a JSON-Schema input. Tools are declared at registration and
-forwarded by the gateway to consumers as `alias__tool`. A worker may declare many tools.
+A tool is a named capability with a JSON-Schema input. Tools are declared at registration; consumers
+discover them via the `get_connected_workers` meta-tool and invoke them with `invoke_worker`
+(`{ worker, tool, input }`). A worker may declare many tools.
 
 A tool handler receives the validated-by-you arguments and a **task context** it can use to stream
 progress. It returns a JSON-serializable result.
@@ -42,7 +43,7 @@ progress. It returns a JSON-serializable result.
 | Field | Meaning |
 |-------|---------|
 | `id` | Worker id (must match an allowlist entry) |
-| `alias` | Unique display/routing name; tools appear as `alias__tool` |
+| `alias` | Unique routing name; consumers target it via `invoke_worker` |
 | `version` | Free-form worker version string |
 | `tags` | Labels for discovery (e.g. `nlp`, `gpu`) |
 | `max_concurrency` | Max simultaneous tasks; the gateway returns `NO_CAPACITY` beyond it |

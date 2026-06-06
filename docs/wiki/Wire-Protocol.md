@@ -96,4 +96,4 @@ resources), then route explicitly with `invoke_worker` / `invoke_workers`.
 ## Limits
 
 - Max WebSocket message size: **4 MiB**.
-- Tool names are namespaced north as `alias__tool`; aliases must be unique per gateway.
+- Worker aliases must be unique per gateway (the alias identifies the target in `invoke_worker`).

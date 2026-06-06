@@ -190,7 +190,7 @@ internal/auth/          Authenticator interface + pubkey, JWT, reloadable provid
 internal/registry/      Dynamic worker registry with change events
 internal/session/       Per-worker task correlation, streaming, concurrency, cancel
 internal/transport/ws/  South WebSocket server (handshake, heartbeat, read limits)
-internal/north/         North MCP federation (tools, resources, list_changed, routing)
+internal/north/         North MCP meta-tools + worker-context resources (list_changed, routing)
 internal/monitor/       Dashboard + JSON + metrics
 internal/gateway/       The wiring seam (admit/release/dispatch) — no business logic
 cmd/salmon-gateway/     Gateway entrypoint
@@ -219,7 +219,7 @@ Python, TypeScript, and both integration suites) on every push and PR.
 ## Roadmap
 
 - **M1 — south + foundation** ✅ pubkey auth, registration, dispatch + streaming, dynamic registry, Python client, e2e.
-- **M2 — north MCP** ✅ federated MCP server: tools + `alias__tool` namespacing + routing + progress relay + `tools/list_changed`.
+- **M2 — north MCP** ✅ MCP server exposing fixed meta-tools (`get_connected_workers`, `invoke_worker`, `invoke_workers` fan-out) + routing + progress relay.
 - **M3 — context & liveness** ✅ MCP resources, `resources/list_changed`, heartbeat eviction.
 - **Hardening** ✅ JWT auth, mTLS, per-task timeout, hard-cancel, structured errors, graceful shutdown, `/healthz`, `/metrics`, monitor, CI, TypeScript client.
 - **Next** — `resources/subscribe`, durable queue / clustering, deeper input-schema validation, rate limiting, more language SDKs.

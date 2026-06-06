@@ -14,10 +14,10 @@ First public release.
 - **Gateway (Go)** — south WebSocket endpoint (`/salmon`) with ed25519 challenge-response auth,
   worker admission, a dynamic registry, RPC task dispatch with streaming progress, and heartbeat
   eviction.
-- **North MCP federation** (`/mcp`, Streamable HTTP) — the gateway exposes connected workers as a
-  single dynamic MCP server: tools as `alias__tool`, worker context as resources
-  (`salmon://workers`, `salmon://workers/{alias}`), with live `tools/list_changed` and
-  `resources/list_changed`, plus progress relay.
+- **North MCP server** (`/mcp`, Streamable HTTP) — the gateway exposes connected workers to MCP
+  consumers via a fixed set of meta-tools (`get_connected_workers`, `invoke_worker`, and
+  `invoke_workers` parallel fan-out) plus worker-context resources (`salmon://workers`,
+  `salmon://workers/{alias}`) with live `resources/list_changed`, and relays task progress.
 - **Pluggable auth** — ed25519 (default) and nonce-bound HS256 JWT providers, reloadable via SIGHUP;
   optional TLS / mutual TLS.
 - **Reliability** — `max_concurrency` enforcement (`NO_CAPACITY`), `worker.update` at runtime,
