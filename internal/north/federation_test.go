@@ -59,110 +59,6 @@ func connectClient(t *testing.T, ctx context.Context, f *Federation, opts *mcp.C
 	return cs
 }
 
-func TestFederationListsNamespacedTool(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
-	admitFakeWorker(t, gw, "echo-1", "echo", false)
-
-	f := New(gw)
-	f.Reconcile()
-
-	cs := connectClient(t, ctx, f, nil)
-	defer cs.Close()
-
-	res, err := cs.ListTools(ctx, nil)
-	if err != nil {
-		t.Fatalf("list tools: %v", err)
-	}
-	found := false
-	var names []string
-	for _, tl := range res.Tools {
-		names = append(names, tl.Name)
-		if tl.Name == "echo-1__echo" {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("expected echo-1__echo in %v", names)
-	}
-}
-
-func TestFederationCallRoutesToWorker(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
-	admitFakeWorker(t, gw, "echo-1", "echo", false)
-	f := New(gw)
-	f.Reconcile()
-	cs := connectClient(t, ctx, f, nil)
-	defer cs.Close()
-
-	res, err := cs.CallTool(ctx, &mcp.CallToolParams{
-		Name:      "echo-1__echo",
-		Arguments: map[string]any{"text": "hi"},
-	})
-	if err != nil {
-		t.Fatalf("call: %v", err)
-	}
-	if res.IsError {
-		t.Fatalf("unexpected tool error: %+v", res.Content)
-	}
-	tc, ok := res.Content[0].(*mcp.TextContent)
-	if !ok || tc.Text != `{"echo":"hi"}` {
-		t.Fatalf("unexpected content: %#v", res.Content[0])
-	}
-}
-
-func TestFederationCallUnavailableWorkerIsError(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
-	admitFakeWorker(t, gw, "echo-1", "echo", false)
-	f := New(gw)
-	f.Reconcile()
-	cs := connectClient(t, ctx, f, nil)
-	defer cs.Close()
-
-	gw.Release("echo-1") // session gone; cached MCP tool still routes by alias
-
-	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "echo-1__echo", Arguments: map[string]any{}})
-	if err != nil {
-		t.Fatalf("call returned transport error, expected IsError result: %v", err)
-	}
-	if !res.IsError {
-		t.Fatal("expected IsError result for unavailable worker")
-	}
-}
-
-func TestFederationEmitsListChangedOnJoin(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
-
-	f := New(gw)
-	go f.Run(ctx)
-
-	changed := make(chan struct{}, 4)
-	opts := &mcp.ClientOptions{
-		ToolListChangedHandler: func(context.Context, *mcp.ToolListChangedRequest) {
-			changed <- struct{}{}
-		},
-	}
-	cs := connectClient(t, ctx, f, opts)
-	defer cs.Close()
-	time.Sleep(50 * time.Millisecond) // let the client session finish initializing
-
-	admitFakeWorker(t, gw, "echo-1", "echo", false)
-
-	select {
-	case <-changed:
-	case <-time.After(3 * time.Second):
-		t.Fatal("no tools/list_changed notification after worker joined")
-	}
-}
-
 func TestWorkerContextJSON(t *testing.T) {
 	e := registry.Entry{
 		Worker: salmonproto.Worker{ID: "id-a", Alias: "a", Version: "1.0.0", Tags: []string{"x"}, MaxConcurrency: 3, CostHint: 2},
@@ -234,7 +130,7 @@ func TestFederationResourceListChangedOnJoin(t *testing.T) {
 	}
 }
 
-func TestFederationReflectsWorkerUpdate(t *testing.T) {
+func TestWorkerUpdateReflectedInResource(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
@@ -244,59 +140,20 @@ func TestFederationReflectsWorkerUpdate(t *testing.T) {
 	cs := connectClient(t, ctx, f, nil)
 	defer cs.Close()
 
-	// Runtime update: echo -> greet.
 	if err := gw.UpdateWorker(salmonproto.RegisterPayload{
 		Worker: salmonproto.Worker{ID: "id-echo-1", Alias: "echo-1", MaxConcurrency: 4},
-		Tools:  []salmonproto.Tool{{Name: "greet", InputSchema: json.RawMessage(`{"type":"object"}`)}},
+		Tools:  []salmonproto.Tool{{Name: "greet", Description: "g", InputSchema: json.RawMessage(`{"type":"object"}`)}},
 	}); err != nil {
 		t.Fatalf("update: %v", err)
 	}
-	f.Reconcile()
 
-	res, err := cs.ListTools(ctx, nil)
+	// Per-worker resource renders live from the registry, so it reflects the update.
+	rr, err := cs.ReadResource(ctx, &mcp.ReadResourceParams{URI: "salmon://workers/echo-1"})
 	if err != nil {
-		t.Fatalf("list: %v", err)
+		t.Fatalf("read: %v", err)
 	}
-	names := map[string]bool{}
-	for _, tl := range res.Tools {
-		names[tl.Name] = true
-	}
-	if !names["echo-1__greet"] || names["echo-1__echo"] {
-		t.Fatalf("update not reflected (want greet, not echo): %v", names)
-	}
-}
-
-func TestFederationRelaysProgress(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
-	admitFakeWorker(t, gw, "echo-1", "echo", true) // emits progress 0.5
-	f := New(gw)
-	f.Reconcile()
-
-	progresses := make(chan float64, 8)
-	opts := &mcp.ClientOptions{
-		ProgressNotificationHandler: func(_ context.Context, req *mcp.ProgressNotificationClientRequest) {
-			progresses <- req.Params.Progress
-		},
-	}
-	cs := connectClient(t, ctx, f, opts)
-	defer cs.Close()
-
-	_, err := cs.CallTool(ctx, &mcp.CallToolParams{
-		Name:      "echo-1__echo",
-		Arguments: map[string]any{"text": "hi"},
-		Meta:      mcp.Meta{"progressToken": "tok-1"},
-	})
-	if err != nil {
-		t.Fatalf("call: %v", err)
-	}
-	select {
-	case p := <-progresses:
-		if p != 0.5 {
-			t.Fatalf("expected progress 0.5, got %v", p)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("no progress relayed to consumer")
+	body := rr.Contents[0].Text
+	if !strings.Contains(body, `"name":"greet"`) || strings.Contains(body, `"name":"echo"`) {
+		t.Fatalf("update not reflected (want greet, not echo): %s", body)
 	}
 }

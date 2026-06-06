@@ -7,28 +7,26 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/luthav/salmonprotocol/internal/gateway"
 	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
-// Federation exposes the gateway's connected workers as a single dynamic MCP server.
-// Worker tools are federated as "alias__tool"; calls route to the owning worker via
-// gateway.Dispatch. AddTool/RemoveTools cause the SDK to emit tools/list_changed.
+// Federation exposes the gateway's connected workers to MCP consumers via a fixed
+// set of meta-tools (get_connected_workers / invoke_worker / invoke_workers) plus
+// per-worker context resources. Worker tools are NOT federated as individual MCP
+// tools; consumers discover capabilities and invoke them through the meta-tools.
 type Federation struct {
 	gw         *gateway.Gateway
 	server     *mcp.Server
 	mu         sync.Mutex
-	current    map[string]bool // set of MCP tool names currently registered
-	currentRes map[string]bool // set of per-worker resource URIs currently registered
+	currentRes map[string]bool // per-worker resource URIs currently registered
 }
 
 func New(gw *gateway.Gateway) *Federation {
 	f := &Federation{
 		gw:         gw,
 		server:     mcp.NewServer(&mcp.Implementation{Name: "salmon-gateway", Version: "v0.1.0"}, nil),
-		current:    make(map[string]bool),
 		currentRes: make(map[string]bool),
 	}
 	// Static list resource: all connected workers, rendered live on read.
@@ -45,47 +43,17 @@ func New(gw *gateway.Gateway) *Federation {
 
 func (f *Federation) Server() *mcp.Server { return f.server }
 
-func toolName(alias, tool string) string { return alias + "__" + tool }
-
-// Reconcile diffs the registry's federated tool set against what the MCP server
-// currently exposes, adding new tools and removing departed ones.
+// Reconcile keeps the per-worker context resources in sync with the registry.
+// AddResource/RemoveResources cause the SDK to emit resources/list_changed.
 func (f *Federation) Reconcile() {
-	type desiredTool struct {
-		alias string
-		tool  salmonproto.Tool
-	}
-	desired := map[string]desiredTool{}
+	desiredRes := map[string]string{} // uri -> alias
 	for _, e := range f.gw.Registry().List() {
-		for _, t := range e.Tools {
-			desired[toolName(e.Worker.Alias, t.Name)] = desiredTool{alias: e.Worker.Alias, tool: t}
-		}
+		desiredRes[workerURI(e.Worker.Alias)] = e.Worker.Alias
 	}
 
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	for name, d := range desired {
-		if !f.current[name] {
-			f.addTool(name, d.alias, d.tool)
-			f.current[name] = true
-		}
-	}
-	var remove []string
-	for name := range f.current {
-		if _, ok := desired[name]; !ok {
-			remove = append(remove, name)
-			delete(f.current, name)
-		}
-	}
-	if len(remove) > 0 {
-		f.server.RemoveTools(remove...)
-	}
-
-	// --- resources (one per worker) ---
-	desiredRes := map[string]string{} // uri -> alias
-	for _, e := range f.gw.Registry().List() {
-		desiredRes[workerURI(e.Worker.Alias)] = e.Worker.Alias
-	}
 	for uri, alias := range desiredRes {
 		if !f.currentRes[uri] {
 			f.addWorkerResource(uri, alias)
@@ -117,28 +85,6 @@ func (f *Federation) addWorkerResource(uri, alias string) {
 	)
 }
 
-func (f *Federation) addTool(name, alias string, t salmonproto.Tool) {
-	schema := &jsonschema.Schema{Type: "object"}
-	if len(t.InputSchema) > 0 {
-		var s jsonschema.Schema
-		if json.Unmarshal(t.InputSchema, &s) == nil {
-			schema = &s
-			if schema.Type == "" {
-				schema.Type = "object"
-			}
-		}
-	}
-	mcpTool := &mcp.Tool{Name: name, Description: t.Description, InputSchema: schema}
-	workerTool := t.Name
-	f.server.AddTool(mcpTool, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		return f.dispatch(ctx, alias, workerTool, req)
-	})
-}
-
-func (f *Federation) dispatch(ctx context.Context, alias, tool string, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	return f.runTask(ctx, alias, tool, req.Params.Arguments, f.progressForwarder(ctx, req))
-}
-
 // progressForwarder returns an onProgress callback that relays worker progress to
 // the calling MCP session (no-op if the consumer supplied no progress token).
 func (f *Federation) progressForwarder(ctx context.Context, req *mcp.CallToolRequest) func(salmonproto.ProgressPayload) {
@@ -156,7 +102,7 @@ func (f *Federation) progressForwarder(ctx context.Context, req *mcp.CallToolReq
 }
 
 // runTask dispatches one task to a worker and maps the outcome to a CallToolResult.
-// Shared by the federated alias__tool handlers and the invoke_worker meta-tool.
+// Shared by the invoke_worker and invoke_workers meta-tools.
 func (f *Federation) runTask(ctx context.Context, alias, tool string, input json.RawMessage, onProgress func(salmonproto.ProgressPayload)) (*mcp.CallToolResult, error) {
 	if len(input) == 0 {
 		input = json.RawMessage(`{}`)

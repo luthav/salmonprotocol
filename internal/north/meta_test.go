@@ -113,6 +113,40 @@ func TestInvokeWorkerBadArgs(t *testing.T) {
 	}
 }
 
+func TestInvokeWorkerRelaysProgress(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
+	admitFakeWorker(t, gw, "echo-1", "echo", true) // emits progress 0.5
+	f := New(gw)
+
+	progresses := make(chan float64, 8)
+	opts := &mcp.ClientOptions{
+		ProgressNotificationHandler: func(_ context.Context, req *mcp.ProgressNotificationClientRequest) {
+			progresses <- req.Params.Progress
+		},
+	}
+	cs := connectClient(t, ctx, f, opts)
+	defer cs.Close()
+
+	_, err := cs.CallTool(ctx, &mcp.CallToolParams{
+		Name:      ToolInvokeWorker,
+		Arguments: map[string]any{"worker": "echo-1", "tool": "echo", "input": map[string]any{"text": "hi"}},
+		Meta:      mcp.Meta{"progressToken": "tok-1"},
+	})
+	if err != nil {
+		t.Fatalf("call: %v", err)
+	}
+	select {
+	case p := <-progresses:
+		if p != 0.5 {
+			t.Fatalf("expected progress 0.5, got %v", p)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("no progress relayed via invoke_worker")
+	}
+}
+
 func TestInvokeWorkersFanOut(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

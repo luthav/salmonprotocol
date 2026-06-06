@@ -80,18 +80,18 @@ The gateway updates its registry and emits `tools/list_changed` + `resources/lis
 
 ## North MCP surface (consumer side)
 
-The gateway exposes two complementary surfaces to MCP consumers:
+The gateway exposes a **fixed set of meta-tools** (always present, independent of how many workers
+connect) plus per-worker context resources:
 
-- **Federated tools** — each worker tool as `alias__tool` (dynamic; `tools/list_changed` on
-  join/leave). Native tool-calling with the worker's real input schema.
-- **Fixed meta-tools** (always present, independent of worker count):
-  - `get_connected_workers` — discover workers + their tools and input schemas.
-  - `invoke_worker` `{ worker, tool, input }` — call one tool on one worker.
-  - `invoke_workers` `{ calls: [{ worker, tool, input }] }` — fan-out to many workers in parallel;
-    returns one `{ worker, tool, ok, result | error }` per call (a failure doesn't abort the batch).
+- `get_connected_workers` — discover connected workers + their tools and input schemas.
+- `invoke_worker` `{ worker, tool, input }` — call one tool on one worker (relays progress).
+- `invoke_workers` `{ calls: [{ worker, tool, input }] }` — fan-out to many workers in parallel;
+  returns one `{ worker, tool, ok, result | error }` per call (a failure doesn't abort the batch).
+- Resources `salmon://workers` and `salmon://workers/{alias}` — worker context, with live
+  `resources/list_changed` as workers join/leave.
 
-Use federated tools for ergonomic single-capability calls; use the meta-tools for discovery,
-explicit routing, and parallel/broadcast orchestration that a per-tool call can't express.
+`worker` is the worker **alias**. Discover capabilities with `get_connected_workers` (or the
+resources), then route explicitly with `invoke_worker` / `invoke_workers`.
 
 ## Limits
 
