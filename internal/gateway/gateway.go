@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/salmonprotocol/gateway/internal/auth"
 	"github.com/salmonprotocol/gateway/internal/registry"
@@ -15,15 +16,20 @@ import (
 // Gateway wires auth + registry + live sessions. It contains no business logic;
 // it admits workers and routes dispatches by alias.
 type Gateway struct {
-	auth     auth.Authenticator
-	reg      *registry.Registry
-	mu       sync.RWMutex
-	sessions map[string]*session.Session // alias -> session
+	auth        auth.Authenticator
+	reg         *registry.Registry
+	taskTimeout time.Duration
+	mu          sync.RWMutex
+	sessions    map[string]*session.Session // alias -> session
 }
 
 func New(a auth.Authenticator) *Gateway {
 	return &Gateway{auth: a, reg: registry.New(), sessions: make(map[string]*session.Session)}
 }
+
+// SetTaskTimeout sets a default per-task deadline applied in Dispatch when the
+// caller's context has no earlier deadline. Zero (default) disables it.
+func (g *Gateway) SetTaskTimeout(d time.Duration) { g.taskTimeout = d }
 
 func (g *Gateway) Auth() auth.Authenticator     { return g.auth }
 func (g *Gateway) Registry() *registry.Registry { return g.reg }
@@ -59,6 +65,13 @@ func (g *Gateway) Dispatch(ctx context.Context, alias, tool string, input json.R
 	g.mu.RUnlock()
 	if !ok {
 		return session.TaskOutcome{}, fmt.Errorf("WORKER_UNAVAILABLE: %s", alias)
+	}
+	if g.taskTimeout > 0 {
+		if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, g.taskTimeout)
+			defer cancel()
+		}
 	}
 	return s.Dispatch(ctx, tool, input, onProgress)
 }

@@ -7,6 +7,7 @@ from salmon.protocol import (
     Envelope,
     TYPE_SYS_PING,
     TYPE_SYS_PONG,
+    TYPE_TASK_CANCEL,
     TYPE_TASK_DISPATCH,
     TYPE_TASK_ERROR,
 )
@@ -79,6 +80,30 @@ async def test_serve_answers_ping():
     await asyncio.sleep(0.05)
     task.cancel()
     assert any(Envelope.from_json(s).type == TYPE_SYS_PONG for s in ws.sent)
+
+
+async def test_serve_cancels_running_task():
+    w = Worker(worker_id="w", alias="a")
+    started = asyncio.Event()
+
+    @w.tool()
+    async def slow(text: str) -> dict:
+        started.set()
+        await asyncio.sleep(10)
+        return {"x": text}
+
+    ws = FakeWS()
+    conn = Connection(ws)
+    ws.feed(Envelope(type=TYPE_TASK_DISPATCH, id="d", ts=1,
+                     payload={"task_id": "t1", "tool": "slow", "input": {"text": "hi"}}).to_json())
+    serve = asyncio.create_task(w._serve(conn))
+    await asyncio.wait_for(started.wait(), 1)  # tool is running
+    ws.feed(Envelope(type=TYPE_TASK_CANCEL, id="c", ts=1, payload={"task_id": "t1"}).to_json())
+    await asyncio.sleep(0.1)
+    serve.cancel()
+
+    errs = [Envelope.from_json(s) for s in ws.sent if Envelope.from_json(s).type == TYPE_TASK_ERROR]
+    assert errs and errs[0].payload["code"] == "CANCELLED"
 
 
 def test_jwt_credential_is_nonce_bound():

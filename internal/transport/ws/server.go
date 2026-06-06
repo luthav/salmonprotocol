@@ -15,7 +15,20 @@ import (
 	"github.com/salmonprotocol/gateway/pkg/salmonproto"
 )
 
-const heartbeatIntervalS = 20
+const (
+	heartbeatIntervalS = 20
+	protoVersion       = 1
+	maxMessageBytes    = 4 << 20 // 4 MiB: room for sizeable tool inputs/results
+)
+
+func supportsProtoV1(versions []int) bool {
+	for _, v := range versions {
+		if v == protoVersion {
+			return true
+		}
+	}
+	return false
+}
 
 // Server is the south-facing WebSocket endpoint workers connect to.
 type Server struct{ gw *gateway.Gateway }
@@ -27,6 +40,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
+	c.SetReadLimit(maxMessageBytes)
 	defer c.Close(websocket.StatusInternalError, "closing")
 	s.handle(r.Context(), c)
 }
@@ -54,6 +68,11 @@ func (s *Server) handle(ctx context.Context, c *websocket.Conn) {
 	}
 	var hp salmonproto.HelloPayload
 	_ = json.Unmarshal(hello.Payload, &hp)
+
+	if !supportsProtoV1(hp.ProtoVersions) {
+		_ = s.write(ctx, c, salmonproto.TypeConnReject, salmonproto.RejectPayload{Code: "VERSION_UNSUPPORTED", Reason: "gateway speaks salmon proto v1"})
+		return
+	}
 
 	nonce := make([]byte, 32)
 	_, _ = rand.Read(nonce)

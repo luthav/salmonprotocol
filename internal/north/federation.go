@@ -3,6 +3,8 @@ package north
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"strings"
 	"sync"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -152,16 +154,36 @@ func (f *Federation) dispatch(ctx context.Context, alias, tool string, req *mcp.
 
 	oc, err := f.gw.Dispatch(ctx, alias, tool, input, onProgress)
 	if err != nil {
-		return errorResult(err.Error()), nil
+		return errorResult(classifyErr(err), err.Error()), nil
 	}
 	if oc.Err != nil {
-		return errorResult(oc.Err.Code + ": " + oc.Err.Message), nil
+		return errorResult(oc.Err.Code, oc.Err.Message), nil
 	}
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(oc.Result)}}}, nil
 }
 
-func errorResult(msg string) *mcp.CallToolResult {
-	return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: msg}}}
+// classifyErr extracts a machine-readable error code from a dispatch error.
+func classifyErr(err error) string {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return "TIMEOUT"
+	case errors.Is(err, context.Canceled):
+		return "CANCELLED"
+	}
+	s := err.Error()
+	if i := strings.IndexByte(s, ':'); i > 0 {
+		return s[:i]
+	}
+	return s
+}
+
+// errorResult builds an MCP tool error carrying the machine-readable code in _meta.
+func errorResult(code, msg string) *mcp.CallToolResult {
+	return &mcp.CallToolResult{
+		IsError: true,
+		Meta:    mcp.Meta{"salmon_error_code": code},
+		Content: []mcp.Content{&mcp.TextContent{Text: code + ": " + msg}},
+	}
 }
 
 // Run reconciles once, then on every registry change until ctx is cancelled.

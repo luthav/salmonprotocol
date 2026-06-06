@@ -1,6 +1,7 @@
 """Salmon Worker: declare context (tools) and serve dispatched tasks."""
 from __future__ import annotations
 
+import asyncio
 import base64
 import inspect
 import time
@@ -22,6 +23,7 @@ from .protocol import (
     TYPE_CONN_WELCOME,
     TYPE_SYS_PING,
     TYPE_SYS_PONG,
+    TYPE_TASK_CANCEL,
     TYPE_TASK_DISPATCH,
     TYPE_TASK_ERROR,
     TYPE_TASK_PROGRESS,
@@ -170,9 +172,24 @@ class Worker:
         await self._serve(conn)
 
     async def _serve(self, conn: Connection) -> None:
-        while True:
-            env = await conn.recv()
-            if env.type == TYPE_TASK_DISPATCH:
-                await self._handle_dispatch(conn, env)
-            elif env.type == TYPE_SYS_PING:
-                await conn.send(TYPE_SYS_PONG, {})
+        running: dict[str, asyncio.Task] = {}
+        try:
+            while True:
+                env = await conn.recv()
+                if env.type == TYPE_TASK_DISPATCH:
+                    tid = env.payload["task_id"]
+                    task = asyncio.create_task(self._handle_dispatch(conn, env))
+                    running[tid] = task
+                    task.add_done_callback(lambda t, k=tid: running.pop(k, None))
+                elif env.type == TYPE_TASK_CANCEL:
+                    tid = env.payload.get("task_id")
+                    task = running.get(tid)
+                    if task is not None:
+                        task.cancel()
+                        await conn.send(TYPE_TASK_ERROR, {"task_id": tid, "code": "CANCELLED",
+                                                          "message": "task cancelled"})
+                elif env.type == TYPE_SYS_PING:
+                    await conn.send(TYPE_SYS_PONG, {})
+        finally:
+            for task in running.values():
+                task.cancel()
