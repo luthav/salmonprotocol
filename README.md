@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🐟 Salmon Protocol
+<img src="assets/app-icon.svg" width="104" alt="Salmon Protocol logo" />
+
+# Salmon Protocol
 
 **A protocol for agentic systems where workers swim upstream to register themselves.**
 

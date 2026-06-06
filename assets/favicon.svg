@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="64" height="64" role="img" aria-label="Salmon Protocol">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#143a6b"/>
+      <stop offset="1" stop-color="#0a1830"/>
+    </linearGradient>
+    <linearGradient id="salmon" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#f2365a"/>
+      <stop offset="1" stop-color="#ffae90"/>
+    </linearGradient>
+    <clipPath id="r"><rect x="0" y="0" width="120" height="120" rx="26"/></clipPath>
+  </defs>
+  <rect width="120" height="120" rx="26" fill="url(#bg)"/>
+  <g clip-path="url(#r)">
+    <!-- simplified: two streams + ripple + fish, legible at tiny sizes -->
+    <g fill="none" stroke="#5fa0ff" stroke-linecap="round" opacity="0.6">
+      <path d="M26 10 C 24 38, 28 64, 25 86" stroke-width="5"/>
+      <path d="M40 8 C 42 36, 38 66, 41 88" stroke-width="3.4"/>
+    </g>
+    <path d="M10 100 q14 9 28 0 t28 0 t28 0" fill="none" stroke="#5fa0ff" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
+    <g fill="url(#salmon)">
+      <path d="M109 22 C 80 14, 46 27, 33 64 C 31 73, 31 80, 33 86 C 54 80, 78 70, 92 57 C 101 48, 106 36, 109 22 Z"/>
+      <path d="M33 86 L6 74 L24 88 L12 108 Z"/>
+      <path d="M54 38 C 62 24, 74 20, 84 22 C 74 28, 68 36, 64 46 Z"/>
+    </g>
+    <circle cx="95" cy="32" r="4" fill="#0a1830"/>
+  </g>
+</svg>
