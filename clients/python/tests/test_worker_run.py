@@ -13,7 +13,8 @@ from salmon.protocol import (
     TYPE_WORKER_REGISTER,
     TYPE_WORKER_WELCOME,
 )
-from salmon.worker import Worker
+from salmon.protocol import TYPE_CONN_REJECT, TYPE_WORKER_REJECT
+from salmon.worker import Worker, WorkerError
 
 
 class _StopLoop(Exception):
@@ -45,6 +46,27 @@ class ScriptWS:
 
     async def recv(self) -> str:
         return await self._inbox.get()
+
+
+class RejectWS:
+    """Gateway side that rejects the worker right after hello."""
+    def __init__(self):
+        self._inbox: asyncio.Queue[str] = asyncio.Queue()
+
+    async def send(self, data: str):
+        env = Envelope.from_json(data)
+        if env.type == TYPE_CONN_HELLO:
+            self._inbox.put_nowait(Envelope(type=TYPE_CONN_REJECT, id="g", ts=1,
+                                            payload={"code": "AUTH_FAILED", "reason": "no"}).to_json())
+
+    async def recv(self) -> str:
+        return await self._inbox.get()
+
+
+async def test_run_raises_on_reject():
+    w = Worker(worker_id="wrk_1", alias="sum-1")
+    with pytest.raises(WorkerError):
+        await w._run_with_ws(RejectWS())
 
 
 async def test_connect_runs_handshake_and_registers():

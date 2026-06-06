@@ -41,6 +41,27 @@ func TestHandshakeRejectsBadSignature(t *testing.T) {
 	}
 }
 
+func TestHandshakeRejectsUnsupportedVersion(t *testing.T) {
+	pub, _, _ := ed25519.GenerateKey(rand.Reader)
+	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{"wrk_1": base64.StdEncoding.EncodeToString(pub)}))
+	srv := httptest.NewServer(NewServer(gw))
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	c, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http"), &websocket.DialOptions{Subprotocols: []string{"salmon.v1"}})
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer c.Close(websocket.StatusNormalClosure, "")
+	read := func() salmonproto.Envelope { _, d, _ := c.Read(ctx); e, _ := salmonproto.Decode(d); return e }
+
+	writeEnv(ctx, c, salmonproto.TypeConnHello, salmonproto.HelloPayload{WorkerID: "wrk_1", Alias: "a", Pubkey: base64.StdEncoding.EncodeToString(pub), ProtoVersions: []int{2}})
+	rej := read()
+	if rej.Type != salmonproto.TypeConnReject {
+		t.Fatalf("expected conn.reject for unsupported version, got %s", rej.Type)
+	}
+}
+
 func TestWorkerUpdateRefreshesRegistry(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{"wrk_1": base64.StdEncoding.EncodeToString(pub)}))

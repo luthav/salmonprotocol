@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/salmonprotocol/gateway/internal/auth"
 	"github.com/salmonprotocol/gateway/internal/session"
@@ -55,6 +56,24 @@ func TestAdmitDuplicateAliasFails(t *testing.T) {
 	}
 	if err := gw.Admit(regPayload("a"), session.New("a", 2, out)); err == nil {
 		t.Fatal("expected ALIAS_TAKEN error on duplicate admit")
+	}
+}
+
+func TestDispatchTimesOut(t *testing.T) {
+	gw := newGW()
+	gw.SetTaskTimeout(100 * time.Millisecond)
+	out := make(chan salmonproto.Envelope, 8)
+	if err := gw.Admit(regPayload("a"), session.New("a", 2, out)); err != nil {
+		t.Fatal(err)
+	}
+	go func() { // drain so the session's sends don't block
+		for range out {
+		}
+	}()
+	// Worker never responds -> the per-task timeout should fire.
+	_, err := gw.Dispatch(context.Background(), "a", "echo", json.RawMessage(`{}`), nil)
+	if err == nil {
+		t.Fatal("expected timeout error when worker never responds")
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/salmonprotocol/gateway/internal/auth"
@@ -43,6 +44,25 @@ func TestWorkersJSON(t *testing.T) {
 	}
 	if body.Workers[0].Alias != "a" || len(body.Workers[0].Tools) != 2 {
 		t.Fatalf("worker wrong: %+v", body.Workers)
+	}
+}
+
+func TestMetrics(t *testing.T) {
+	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
+	out := make(chan salmonproto.Envelope, 4)
+	rp := salmonproto.RegisterPayload{
+		Worker: salmonproto.Worker{ID: "id-a", Alias: "a", MaxConcurrency: 2},
+		Tools:  []salmonproto.Tool{{Name: "echo"}, {Name: "greet"}},
+	}
+	if err := gw.Admit(rp, session.New("a", 2, out)); err != nil {
+		t.Fatal(err)
+	}
+	m := New(gw)
+	rec := httptest.NewRecorder()
+	m.Metrics(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	body := rec.Body.String()
+	if !strings.Contains(body, "salmon_workers 1") || !strings.Contains(body, "salmon_tools 2") {
+		t.Fatalf("bad metrics: %s", body)
 	}
 }
 
