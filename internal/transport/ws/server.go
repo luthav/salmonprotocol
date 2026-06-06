@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -31,11 +32,26 @@ func supportsProtoV1(versions []int) bool {
 }
 
 // Server is the south-facing WebSocket endpoint workers connect to.
-type Server struct{ gw *gateway.Gateway }
+type Server struct {
+	gw      *gateway.Gateway
+	maxConn int
+	active  atomic.Int64
+}
 
 func NewServer(gw *gateway.Gateway) *Server { return &Server{gw: gw} }
 
+// SetMaxConns caps concurrent worker connections (0 = unlimited).
+func (s *Server) SetMaxConns(n int) { s.maxConn = n }
+
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if s.maxConn > 0 {
+		if s.active.Add(1) > int64(s.maxConn) {
+			s.active.Add(-1)
+			http.Error(w, "too many worker connections", http.StatusServiceUnavailable)
+			return
+		}
+		defer s.active.Add(-1)
+	}
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{"salmon.v1"}})
 	if err != nil {
 		return

@@ -68,9 +68,11 @@
 const $ = (id) => document.getElementById(id);
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
+const TOKEN = new URLSearchParams(location.search).get('token');
+function apiURL(){ return '/api/workers' + (TOKEN ? ('?token=' + encodeURIComponent(TOKEN)) : ''); }
 async function tick() {
   try {
-    const res = await fetch('/api/workers', { cache: 'no-store' });
+    const res = await fetch(apiURL(), { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     $('dot').className = 'dot live';

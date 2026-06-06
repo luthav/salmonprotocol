@@ -5,6 +5,7 @@ package monitor
 import (
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.com/salmonprotocol/gateway/internal/gateway"
@@ -60,6 +61,18 @@ func (m *Monitor) WorkersJSON(w http.ResponseWriter, r *http.Request) {
 		"worker_count": len(workers),
 		"tool_count":   toolCount,
 	})
+}
+
+// Metrics serves Prometheus-format gauges for the current registry state.
+func (m *Monitor) Metrics(w http.ResponseWriter, r *http.Request) {
+	entries := m.gw.Registry().List()
+	tools := 0
+	for _, e := range entries {
+		tools += len(e.Tools)
+	}
+	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+	fmt.Fprintf(w, "# HELP salmon_workers Connected workers.\n# TYPE salmon_workers gauge\nsalmon_workers %d\n", len(entries))
+	fmt.Fprintf(w, "# HELP salmon_tools Federated tools.\n# TYPE salmon_tools gauge\nsalmon_tools %d\n", tools)
 }
 
 // Dashboard serves the embedded HTML monitor page at "/".
