@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/salmonprotocol/gateway/internal/gateway"
+	"github.com/luthav/salmonprotocol/internal/gateway"
 )
 
 //go:embed dashboard.html

@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/salmonprotocol/gateway/internal/auth"
-	"github.com/salmonprotocol/gateway/internal/gateway"
-	"github.com/salmonprotocol/gateway/internal/session"
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/internal/auth"
+	"github.com/luthav/salmonprotocol/internal/gateway"
+	"github.com/luthav/salmonprotocol/internal/session"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 func TestWorkersJSON(t *testing.T) {

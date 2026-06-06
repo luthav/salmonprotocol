@@ -3,7 +3,7 @@ package registry
 import (
 	"testing"
 
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 func entry(alias string) Entry {

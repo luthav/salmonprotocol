@@ -3,7 +3,7 @@ package north
 import (
 	"encoding/json"
 
-	"github.com/salmonprotocol/gateway/internal/registry"
+	"github.com/luthav/salmonprotocol/internal/registry"
 )
 
 const (

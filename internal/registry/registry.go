@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 // Entry is the gateway's record of one connected worker.

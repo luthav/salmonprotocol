@@ -8,11 +8,11 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/salmonprotocol/gateway/internal/auth"
-	"github.com/salmonprotocol/gateway/internal/gateway"
-	"github.com/salmonprotocol/gateway/internal/registry"
-	"github.com/salmonprotocol/gateway/internal/session"
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/internal/auth"
+	"github.com/luthav/salmonprotocol/internal/gateway"
+	"github.com/luthav/salmonprotocol/internal/registry"
+	"github.com/luthav/salmonprotocol/internal/session"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 // admitFakeWorker binds a session whose responder echoes a fixed result and

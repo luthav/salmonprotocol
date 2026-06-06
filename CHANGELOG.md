@@ -31,5 +31,5 @@ First public release.
   end-to-end integration tests (Go gateway ↔ Python & TypeScript workers). CI via GitHub Actions.
 - Design spec and implementation plans under `docs/superpowers/`.
 
-[Unreleased]: https://github.com/salmonprotocol/gateway/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/salmonprotocol/gateway/releases/tag/v0.1.0
+[Unreleased]: https://github.com/luthav/salmonprotocol/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/luthav/salmonprotocol/releases/tag/v0.1.0

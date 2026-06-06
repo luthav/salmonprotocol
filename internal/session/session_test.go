@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 func TestDispatchReceivesResult(t *testing.T) {

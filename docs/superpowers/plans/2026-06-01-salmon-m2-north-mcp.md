@@ -67,10 +67,10 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/salmonprotocol/gateway/internal/auth"
-	"github.com/salmonprotocol/gateway/internal/gateway"
-	"github.com/salmonprotocol/gateway/internal/session"
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/internal/auth"
+	"github.com/luthav/salmonprotocol/internal/gateway"
+	"github.com/luthav/salmonprotocol/internal/session"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 // admitFakeWorker binds a session whose responder echoes a fixed result and
@@ -168,8 +168,8 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/salmonprotocol/gateway/internal/gateway"
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/internal/gateway"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 // Federation exposes the gateway's connected workers as a single dynamic MCP server.
@@ -513,7 +513,7 @@ Replace `f.gw.Dispatch(ctx, alias, tool, input, nil)` in `dispatch` with a progr
 	}
 	oc, err := f.gw.Dispatch(ctx, alias, tool, input, onProgress)
 ```
-Add the import `"github.com/salmonprotocol/gateway/pkg/salmonproto"` if not already present.
+Add the import `"github.com/luthav/salmonprotocol/pkg/salmonproto"` if not already present.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -548,7 +548,7 @@ Add imports:
 	"context"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/salmonprotocol/gateway/internal/north"
+	"github.com/luthav/salmonprotocol/internal/north"
 ```
 
 - [ ] **Step 2: Build**

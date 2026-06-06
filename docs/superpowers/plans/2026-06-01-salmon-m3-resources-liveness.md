@@ -49,7 +49,7 @@ func TestWorkerContextJSON(t *testing.T) {
 	}
 }
 ```
-Add import `"github.com/salmonprotocol/gateway/internal/registry"` to the test file.
+Add import `"github.com/luthav/salmonprotocol/internal/registry"` to the test file.
 
 - [ ] **Step 2: Run** `go test ./internal/north/ -run TestWorkerContextJSON -v` → FAIL (undefined).
 
@@ -60,7 +60,7 @@ package north
 import (
 	"encoding/json"
 
-	"github.com/salmonprotocol/gateway/internal/registry"
+	"github.com/luthav/salmonprotocol/internal/registry"
 )
 
 const (

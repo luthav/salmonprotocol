@@ -11,9 +11,9 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
-	"github.com/salmonprotocol/gateway/internal/gateway"
-	"github.com/salmonprotocol/gateway/internal/session"
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/internal/gateway"
+	"github.com/luthav/salmonprotocol/internal/session"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 const (

@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	"github.com/salmonprotocol/gateway/internal/auth"
-	"github.com/salmonprotocol/gateway/internal/gateway"
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/internal/auth"
+	"github.com/luthav/salmonprotocol/internal/gateway"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 func writeEnv(ctx context.Context, c *websocket.Conn, typ string, payload any) {

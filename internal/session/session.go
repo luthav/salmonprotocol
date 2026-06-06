@@ -7,7 +7,7 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 // ErrNoCapacity is returned by Dispatch when the worker is already running

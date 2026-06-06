@@ -7,7 +7,7 @@
 Workers (clients) self-register their capabilities to a central **Gateway** over WebSocket;
 the Gateway federates them and exposes everything to consumers as a single, dynamic **MCP server**.
 
-[![CI](https://github.com/salmonprotocol/gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/salmonprotocol/gateway/actions/workflows/ci.yml)
+[![CI](https://github.com/luthav/salmonprotocol/actions/workflows/ci.yml/badge.svg)](https://github.com/luthav/salmonprotocol/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/gateway-Go%201.23-00ADD8.svg)](https://go.dev)
 [![Clients](https://img.shields.io/badge/clients-Python%20%7C%20TypeScript-3776AB.svg)](#client-libraries)

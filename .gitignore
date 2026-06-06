@@ -1,16 +1,29 @@
+# Build artifacts (binaries only — NOT the cmd/ source dirs)
 /bin/
-salmon-gateway
-/tmp/gw
+/salmon-gateway
+/salmon-keygen
+/salmon-smoke
+/gw
+/tmp/
+
+# Python
 __pycache__/
-.venv/
 *.pyc
+.venv/
 .pytest_cache/
-gw
-salmon-monitor.png
-.playwright-mcp/
+
+# TypeScript / Node
 clients/typescript/node_modules/
 clients/typescript/dist/
 *.tsbuildinfo
 package-lock.json
+
+# Local artifacts
+salmon-monitor.png
+.playwright-mcp/
+
+# Secrets / provisioned keys (never commit real credentials)
 /workers.allowlist.json
 /workers.jwt.json
+/keys/
+*.seed

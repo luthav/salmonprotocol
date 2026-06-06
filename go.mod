@@ -1,4 +1,4 @@
-module github.com/salmonprotocol/gateway
+module github.com/luthav/salmonprotocol
 
 go 1.25.0
 

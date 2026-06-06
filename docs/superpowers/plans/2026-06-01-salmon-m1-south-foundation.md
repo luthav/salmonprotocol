@@ -12,7 +12,7 @@
 
 ## File Structure
 
-**Gateway (Go) — module `github.com/salmonprotocol/gateway`:**
+**Gateway (Go) — module `github.com/luthav/salmonprotocol`:**
 ```
 go.mod
 cmd/salmon-gateway/main.go        # entrypoint + config load
@@ -105,7 +105,7 @@ printf '%s\n' '/bin/' 'salmon-gateway' '__pycache__/' '.venv/' '*.pyc' '.pytest_
 
 ```bash
 cd /home/vuong/projects/salmonprotocol
-go mod init github.com/salmonprotocol/gateway
+go mod init github.com/luthav/salmonprotocol
 go get github.com/coder/websocket@latest
 go get github.com/google/uuid@latest
 ```
@@ -730,7 +730,7 @@ package registry
 import (
 	"testing"
 
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 func entry(alias string) Entry {
@@ -792,7 +792,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 // Entry is the gateway's record of one connected worker.
@@ -906,7 +906,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 func TestDispatchReceivesResult(t *testing.T) {
@@ -983,7 +983,7 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 type ProgressFunc func(salmonproto.ProgressPayload)
@@ -1100,10 +1100,10 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/salmonprotocol/gateway/internal/auth"
-	"github.com/salmonprotocol/gateway/internal/registry"
-	"github.com/salmonprotocol/gateway/internal/session"
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/internal/auth"
+	"github.com/luthav/salmonprotocol/internal/registry"
+	"github.com/luthav/salmonprotocol/internal/session"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 type Gateway struct {
@@ -1166,9 +1166,9 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	"github.com/salmonprotocol/gateway/internal/auth"
-	"github.com/salmonprotocol/gateway/internal/gateway"
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/internal/auth"
+	"github.com/luthav/salmonprotocol/internal/gateway"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 func TestHandshakeAdmitsValidWorker(t *testing.T) {
@@ -1253,9 +1253,9 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
-	"github.com/salmonprotocol/gateway/internal/gateway"
-	"github.com/salmonprotocol/gateway/internal/session"
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/internal/gateway"
+	"github.com/luthav/salmonprotocol/internal/session"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 const heartbeatIntervalS = 20
@@ -1398,9 +1398,9 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	"github.com/salmonprotocol/gateway/internal/auth"
-	"github.com/salmonprotocol/gateway/internal/gateway"
-	"github.com/salmonprotocol/gateway/pkg/salmonproto"
+	"github.com/luthav/salmonprotocol/internal/auth"
+	"github.com/luthav/salmonprotocol/internal/gateway"
+	"github.com/luthav/salmonprotocol/pkg/salmonproto"
 )
 
 func writeEnv(ctx context.Context, c *websocket.Conn, typ string, payload any) {
@@ -1900,9 +1900,9 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/salmonprotocol/gateway/internal/auth"
-	"github.com/salmonprotocol/gateway/internal/gateway"
-	ws "github.com/salmonprotocol/gateway/internal/transport/ws"
+	"github.com/luthav/salmonprotocol/internal/auth"
+	"github.com/luthav/salmonprotocol/internal/gateway"
+	ws "github.com/luthav/salmonprotocol/internal/transport/ws"
 )
 
 func main() {
