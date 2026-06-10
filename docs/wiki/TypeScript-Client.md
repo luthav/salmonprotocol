@@ -9,13 +9,13 @@ cd clients/typescript
 npm install
 ```
 
-The package is `@salmon/client`. From your own project, depend on the path or publish it to your
+The package is `@salmonprotocol/client`. From your own project, depend on the path or publish it to your
 registry. It ships ESM with type declarations.
 
 ## Minimal worker
 
 ```ts
-import { Worker } from "@salmon/client";
+import { Worker } from "@salmonprotocol/client";
 
 const w = new Worker({ workerId: "wrk_1", alias: "echo-1" });
 
@@ -79,7 +79,7 @@ new Worker({
 ## Keys
 
 ```ts
-import { KeyPair } from "@salmon/client";
+import { KeyPair } from "@salmonprotocol/client";
 
 const kp = KeyPair.generate();
 console.log(kp.pubkeyB64());  // add to the gateway allowlist under the worker id

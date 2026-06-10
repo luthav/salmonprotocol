@@ -5,15 +5,15 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from salmon.protocol import (
-    Envelope,
     TYPE_CONN_AUTH,
     TYPE_CONN_CHALLENGE,
     TYPE_CONN_HELLO,
+    TYPE_CONN_REJECT,
     TYPE_CONN_WELCOME,
     TYPE_WORKER_REGISTER,
     TYPE_WORKER_WELCOME,
+    Envelope,
 )
-from salmon.protocol import TYPE_CONN_REJECT, TYPE_WORKER_REJECT
 from salmon.worker import Worker, WorkerError
 
 

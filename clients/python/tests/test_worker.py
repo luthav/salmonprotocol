@@ -1,6 +1,6 @@
 import asyncio
 
-from salmon.protocol import Envelope, TYPE_TASK_DISPATCH, TYPE_TASK_RESULT
+from salmon.protocol import TYPE_TASK_DISPATCH, TYPE_TASK_RESULT, Envelope
 from salmon.transport import Connection
 from salmon.worker import Worker
 

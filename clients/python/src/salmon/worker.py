@@ -5,17 +5,15 @@ import asyncio
 import base64
 import inspect
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable
+from typing import Any
 
 import jwt as pyjwt
 import websockets
 
 from .auth import KeyPair
 from .protocol import (
-    RegisterPayload,
-    Tool,
-    Worker as WorkerSpec,
     TYPE_CONN_AUTH,
     TYPE_CONN_CHALLENGE,
     TYPE_CONN_HELLO,
@@ -30,6 +28,11 @@ from .protocol import (
     TYPE_TASK_RESULT,
     TYPE_WORKER_REGISTER,
     TYPE_WORKER_WELCOME,
+    RegisterPayload,
+    Tool,
+)
+from .protocol import (
+    Worker as WorkerSpec,
 )
 from .transport import Connection
 
@@ -139,9 +142,13 @@ class Worker:
             result = await reg.fn(**kwargs)
             await conn.send(TYPE_TASK_RESULT, {"task_id": task_id, "result": result})
         except TypeError as e:
-            await conn.send(TYPE_TASK_ERROR, {"task_id": task_id, "code": "BAD_INPUT", "message": str(e)})
+            await conn.send(
+                TYPE_TASK_ERROR, {"task_id": task_id, "code": "BAD_INPUT", "message": str(e)}
+            )
         except Exception as e:  # noqa: BLE001
-            await conn.send(TYPE_TASK_ERROR, {"task_id": task_id, "code": "TOOL_ERROR", "message": str(e)})
+            await conn.send(
+                TYPE_TASK_ERROR, {"task_id": task_id, "code": "TOOL_ERROR", "message": str(e)}
+            )
 
     async def connect_and_run(self, url: str) -> None:
         async with websockets.connect(url, subprotocols=["salmon.v1"]) as ws:

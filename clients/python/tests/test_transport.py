@@ -1,6 +1,6 @@
 import asyncio
 
-from salmon.protocol import Envelope, TYPE_SYS_PING, TYPE_SYS_PONG
+from salmon.protocol import TYPE_SYS_PING, TYPE_SYS_PONG, Envelope
 from salmon.transport import Connection
 
 

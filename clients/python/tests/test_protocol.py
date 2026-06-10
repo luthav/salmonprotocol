@@ -1,6 +1,6 @@
 import json
 
-from salmon.protocol import Envelope, RegisterPayload, Tool, Worker, TYPE_TASK_DISPATCH
+from salmon.protocol import TYPE_TASK_DISPATCH, Envelope, RegisterPayload, Tool, Worker
 
 
 def test_envelope_round_trip():

@@ -16,7 +16,7 @@ progress, handle cancellation, and authenticate against the gateway.
 | Language | Package | Status | Source |
 |----------|---------|--------|--------|
 | Python 3.12+ | `salmon` | ✅ reference | [`clients/python`](../../clients/python) |
-| TypeScript / Node 20+ | `@salmon/client` | ✅ reference | [`clients/typescript`](../../clients/typescript) |
+| TypeScript / Node 20+ | `@salmonprotocol/client` | ✅ reference | [`clients/typescript`](../../clients/typescript) |
 | _your language_ | — | 🙌 contributions welcome | see [Writing a New Client](Writing-a-New-Client.md) |
 
 Because the wire format is plain JSON over WebSocket, **any** language that can open a WebSocket and

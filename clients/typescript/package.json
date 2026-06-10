@@ -1,14 +1,47 @@
 {
-  "name": "@salmon/client",
+  "name": "@salmonprotocol/client",
   "version": "0.1.0",
+  "description": "Salmon Protocol TypeScript worker client — self-registering workers for the Salmon gateway",
+  "license": "MIT",
   "type": "module",
-  "description": "Salmon Protocol TypeScript worker client (mirrors the Python reference)",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/luthav/salmonprotocol.git",
+    "directory": "clients/typescript"
+  },
+  "homepage": "https://github.com/luthav/salmonprotocol#readme",
+  "bugs": {
+    "url": "https://github.com/luthav/salmonprotocol/issues"
+  },
+  "keywords": [
+    "salmon-protocol",
+    "mcp",
+    "agent",
+    "worker",
+    "websocket",
+    "gateway"
+  ],
   "scripts": {
     "build": "tsc",
     "test": "vitest run",
-    "example": "tsx examples/echoWorker.ts"
+    "typecheck": "tsc --noEmit",
+    "example": "tsx examples/echoWorker.ts",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "ws": "^8.18.0"

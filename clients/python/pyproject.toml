@@ -1,12 +1,23 @@
 [project]
-name = "salmon"
+name = "salmon-protocol"
 version = "0.1.0"
-description = "Salmon Protocol reference client library"
+description = "Salmon Protocol reference worker client — self-registering workers for the Salmon gateway"
 readme = "README.md"
+license = "MIT"
 authors = [
-    { name = "vuong.luu", email = "vuong.luu@mservice.com.vn" }
+    { name = "Vuong Luu" }
 ]
 requires-python = ">=3.12"
+keywords = ["salmon-protocol", "mcp", "agent", "worker", "websocket", "gateway"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: System :: Distributed Computing",
+]
 dependencies = [
     "cryptography>=48.0.0",
     "pydantic>=2.13.4",
@@ -14,16 +25,37 @@ dependencies = [
     "websockets>=16.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/luthav/salmonprotocol"
+Repository = "https://github.com/luthav/salmonprotocol"
+Documentation = "https://github.com/luthav/salmonprotocol/tree/main/docs/wiki"
+Issues = "https://github.com/luthav/salmonprotocol/issues"
+Changelog = "https://github.com/luthav/salmonprotocol/blob/main/CHANGELOG.md"
+
 [build-system]
 requires = ["uv_build>=0.10.2,<0.11.0"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "salmon"
 
 [dependency-groups]
 dev = [
     "pytest>=9.0.3",
     "pytest-asyncio>=1.4.0",
     "pytest-cov>=7.1.0",
+    "ruff>=0.8.0",
 ]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E501"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

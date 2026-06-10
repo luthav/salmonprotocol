@@ -19,11 +19,11 @@ class KeyPair:
         self._priv = private_key
 
     @classmethod
-    def generate(cls) -> "KeyPair":
+    def generate(cls) -> KeyPair:
         return cls(Ed25519PrivateKey.generate())
 
     @classmethod
-    def from_seed_b64(cls, seed_b64: str) -> "KeyPair":
+    def from_seed_b64(cls, seed_b64: str) -> KeyPair:
         seed = base64.b64decode(seed_b64)
         return cls(Ed25519PrivateKey.from_private_bytes(seed))
 

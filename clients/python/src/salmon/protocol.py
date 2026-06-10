@@ -1,7 +1,7 @@
 """Salmon Protocol wire models (must match Go pkg/salmonproto)."""
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -29,7 +29,7 @@ class Envelope(BaseModel):
     v: int = 1
     type: str
     id: str
-    corr: Optional[str] = None
+    corr: str | None = None
     ts: int
     payload: dict[str, Any] = Field(default_factory=dict)
 
@@ -37,7 +37,7 @@ class Envelope(BaseModel):
         return self.model_dump_json(exclude_none=True)
 
     @classmethod
-    def from_json(cls, raw: str | bytes) -> "Envelope":
+    def from_json(cls, raw: str | bytes) -> Envelope:
         return cls.model_validate_json(raw)
 
 

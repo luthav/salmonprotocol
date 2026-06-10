@@ -4,12 +4,12 @@ import base64
 import jwt as pyjwt
 
 from salmon.protocol import (
-    Envelope,
     TYPE_SYS_PING,
     TYPE_SYS_PONG,
     TYPE_TASK_CANCEL,
     TYPE_TASK_DISPATCH,
     TYPE_TASK_ERROR,
+    Envelope,
 )
 from salmon.transport import Connection
 from salmon.worker import Worker
