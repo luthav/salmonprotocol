@@ -10,6 +10,7 @@ Workers (clients) self-register their capabilities to a central **Gateway** over
 the Gateway federates them and exposes everything to consumers as a single, dynamic **MCP server**.
 
 [![CI](https://github.com/luthav/salmonprotocol/actions/workflows/ci.yml/badge.svg)](https://github.com/luthav/salmonprotocol/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/luthav/salmonprotocol/pkg/salmonproto.svg)](https://pkg.go.dev/github.com/luthav/salmonprotocol/pkg/salmonproto)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/gateway-Go%201.25-00ADD8.svg)](https://go.dev)
 [![Clients](https://img.shields.io/badge/clients-Python%20%7C%20TypeScript-3776AB.svg)](#client-libraries)

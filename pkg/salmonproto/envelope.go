@@ -1,3 +1,12 @@
+// Package salmonproto defines the Salmon Protocol wire types: the JSON
+// [Envelope] that frames every message on the south WebSocket
+// (worker ↔ gateway, subprotocol "salmon.v1"), the message type
+// identifiers, and the typed payloads for each lifecycle phase
+// (conn.*, worker.*, task.*, sys.*).
+//
+// These types are the protocol's source of truth; client libraries in
+// other languages mirror them. See the wire protocol reference at
+// https://github.com/luthav/salmonprotocol/blob/main/docs/wiki/Wire-Protocol.md.
 package salmonproto
 
 import "encoding/json"
