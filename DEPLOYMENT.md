@@ -69,6 +69,12 @@ docker build -t salmon/worker-python ./clients/python
 docker build -t salmon/worker-typescript ./clients/typescript
 ```
 
+Or pull the prebuilt multi-arch gateway image (published on every release tag):
+
+```bash
+docker pull ghcr.io/luthav/salmonprotocol:latest   # or :0.1.0
+```
+
 ## Running the gateway standalone
 
 ```bash

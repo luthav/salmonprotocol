@@ -6,9 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-06-06
+## [0.1.0] - 2026-06-10
 
 First public release.
+
+Package names: the Python client is published as **`salmon-protocol`** (imported as `salmon`),
+the TypeScript client as **`@salmonprotocol/client`**.
 
 ### Added
 - **Gateway (Go)** — south WebSocket endpoint (`/salmon`) with ed25519 challenge-response auth,
@@ -29,6 +32,10 @@ First public release.
   tool registration, streaming progress via `TaskContext`, task cancellation).
 - **Testing** — Go unit tests (with `-race`), Python and TypeScript unit tests, and cross-language
   end-to-end integration tests (Go gateway ↔ Python & TypeScript workers). CI via GitHub Actions.
+- **Project tooling** — golangci-lint + ruff linting (in CI and `make lint`), Dependabot for all
+  ecosystems, and a tag-triggered release workflow that publishes multi-platform binaries
+  (`salmon-gateway`, `salmon-keygen`) and a multi-arch Docker image to
+  `ghcr.io/luthav/salmonprotocol`.
 - Design spec and implementation plans under `docs/superpowers/`.
 
 [Unreleased]: https://github.com/luthav/salmonprotocol/compare/v0.1.0...HEAD

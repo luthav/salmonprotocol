@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
-# ---- build stage ----
-FROM golang:1.23-alpine AS build
+# ---- build stage (cross-compiles for the target platform) ----
+FROM --platform=$BUILDPLATFORM golang:1.25-alpine AS build
+ARG TARGETOS TARGETARCH
 WORKDIR /src
 
 # Cache modules first.
@@ -10,8 +11,10 @@ RUN go mod download
 
 # Build the gateway and the keygen helper.
 COPY . .
-RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/salmon-gateway ./cmd/salmon-gateway \
- && CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/salmon-keygen ./cmd/salmon-keygen
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -trimpath -ldflags="-s -w" -o /out/salmon-gateway ./cmd/salmon-gateway \
+ && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -trimpath -ldflags="-s -w" -o /out/salmon-keygen ./cmd/salmon-keygen
 
 # ---- runtime stage ----
 FROM gcr.io/distroless/static-debian12:nonroot
