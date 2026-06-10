@@ -11,7 +11,7 @@ the Gateway federates them and exposes everything to consumers as a single, dyna
 
 [![CI](https://github.com/luthav/salmonprotocol/actions/workflows/ci.yml/badge.svg)](https://github.com/luthav/salmonprotocol/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Go](https://img.shields.io/badge/gateway-Go%201.23-00ADD8.svg)](https://go.dev)
+[![Go](https://img.shields.io/badge/gateway-Go%201.25-00ADD8.svg)](https://go.dev)
 [![Clients](https://img.shields.io/badge/clients-Python%20%7C%20TypeScript-3776AB.svg)](#client-libraries)
 
 </div>
@@ -68,7 +68,7 @@ not the Gateway — so the Gateway stays pure infrastructure with **zero busines
 > http://localhost:8080/. See [DEPLOYMENT.md](DEPLOYMENT.md) for the full container guide and
 > the [client wiki](docs/wiki/Home.md) for building workers in Python or TypeScript.
 
-**Prerequisites:** Go 1.23+, and for clients Python 3.12+ (with [uv](https://docs.astral.sh/uv/)) or Node 20+.
+**Prerequisites:** Go 1.25+, and for clients Python 3.12+ (with [uv](https://docs.astral.sh/uv/)) or Node 20+.
 
 1. Create a worker allowlist mapping `worker_id → base64 ed25519 public key`:
 
@@ -93,8 +93,10 @@ not the Gateway — so the Gateway stays pure infrastructure with **zero busines
    SALMON_URL=ws://127.0.0.1:8080/salmon uv run python examples/echo_worker.py
    ```
 
-4. Connect any MCP client to `http://127.0.0.1:8080/mcp` — it will see the worker's tools as
-   `echo-1__echo` and can call them. Open `http://127.0.0.1:8080/` to watch workers live.
+4. Connect any MCP client to `http://127.0.0.1:8080/mcp` — call `get_connected_workers` to
+   discover the worker and its tools, then `invoke_worker` with
+   `{ "worker": "echo-1", "tool": "echo", "input": { "text": "hi" } }`.
+   Open `http://127.0.0.1:8080/` to watch workers live.
 
 ## Client libraries
 
@@ -119,7 +121,7 @@ await w.connect_and_run("ws://127.0.0.1:8080/salmon")
 **TypeScript** ([`clients/typescript`](clients/typescript)):
 
 ```ts
-import { Worker } from "@salmon/client";
+import { Worker } from "@salmonprotocol/client";
 
 const w = new Worker({ workerId: "wrk_1", alias: "echo-1" });
 w.tool({ name: "echo", description: "Echo text back" }, async (args, ctx) => {
@@ -205,9 +207,11 @@ docs/superpowers/       Design spec + implementation plans
 
 ```bash
 make test        # Go unit + Python unit + cross-language integration
-make test-go     # go test ./...
+make test-go     # go test ./... -race
 make test-py     # Python unit tests
+make test-ts     # TypeScript typecheck + unit tests
 make test-int    # cross-language integration (Python & TypeScript workers)
+make lint        # go vet + gofmt + ruff
 
 # TypeScript client
 cd clients/typescript && npm install && npx vitest run

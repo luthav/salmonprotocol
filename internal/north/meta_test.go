@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/luthav/salmonprotocol/internal/auth"
 	"github.com/luthav/salmonprotocol/internal/gateway"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestMetaToolsAreFixed(t *testing.T) {

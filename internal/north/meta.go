@@ -6,8 +6,8 @@ import (
 	"sync"
 
 	"github.com/google/jsonschema-go/jsonschema"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/luthav/salmonprotocol/internal/registry"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Meta-tool names. These are fixed (independent of how many workers connect) and

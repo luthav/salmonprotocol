@@ -7,9 +7,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/luthav/salmonprotocol/internal/gateway"
 	"github.com/luthav/salmonprotocol/pkg/salmonproto"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Federation exposes the gateway's connected workers to MCP consumers via a fixed

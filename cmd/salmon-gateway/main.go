@@ -13,12 +13,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/luthav/salmonprotocol/internal/auth"
 	"github.com/luthav/salmonprotocol/internal/gateway"
 	"github.com/luthav/salmonprotocol/internal/monitor"
 	"github.com/luthav/salmonprotocol/internal/north"
 	ws "github.com/luthav/salmonprotocol/internal/transport/ws"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func envOr(key, def string) string {
