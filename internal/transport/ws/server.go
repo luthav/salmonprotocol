@@ -57,7 +57,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.SetReadLimit(maxMessageBytes)
-	defer c.Close(websocket.StatusInternalError, "closing")
+	defer func() { _ = c.Close(websocket.StatusInternalError, "closing") }()
 	s.handle(r.Context(), c)
 }
 

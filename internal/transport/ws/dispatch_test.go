@@ -52,7 +52,7 @@ func TestDispatchEndToEnd(t *testing.T) {
 	defer cancel()
 
 	c := admitWorker(t, ctx, srv.URL, pub, priv)
-	defer c.Close(websocket.StatusNormalClosure, "")
+	defer func() { _ = c.Close(websocket.StatusNormalClosure, "") }()
 
 	go func() {
 		for {

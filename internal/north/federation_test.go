@@ -17,12 +17,12 @@ import (
 
 // admitFakeWorker binds a session whose responder echoes a fixed result and
 // optional progress, then admits it to the gateway.
-func admitFakeWorker(t *testing.T, gw *gateway.Gateway, alias, tool string, withProgress bool) {
+func admitFakeWorker(t *testing.T, gw *gateway.Gateway, alias string, withProgress bool) {
 	t.Helper()
 	out := make(chan salmonproto.Envelope, 16)
 	rp := salmonproto.RegisterPayload{
 		Worker: salmonproto.Worker{ID: "id-" + alias, Alias: alias, MaxConcurrency: 4},
-		Tools:  []salmonproto.Tool{{Name: tool, Description: "d", InputSchema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}}}`)}},
+		Tools:  []salmonproto.Tool{{Name: "echo", Description: "d", InputSchema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}}}`)}},
 	}
 	sess := session.New(alias, rp.Worker.MaxConcurrency, out)
 	if err := gw.Admit(rp, sess); err != nil {
@@ -82,11 +82,11 @@ func TestFederationExposesWorkerResources(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
-	admitFakeWorker(t, gw, "echo-1", "echo", false)
+	admitFakeWorker(t, gw, "echo-1", false)
 	f := New(gw)
 	f.Reconcile()
 	cs := connectClient(t, ctx, f, nil)
-	defer cs.Close()
+	defer func() { _ = cs.Close() }()
 
 	res, err := cs.ListResources(ctx, nil)
 	if err != nil {
@@ -120,9 +120,9 @@ func TestFederationResourceListChangedOnJoin(t *testing.T) {
 		ResourceListChangedHandler: func(context.Context, *mcp.ResourceListChangedRequest) { changed <- struct{}{} },
 	}
 	cs := connectClient(t, ctx, f, opts)
-	defer cs.Close()
+	defer func() { _ = cs.Close() }()
 	time.Sleep(50 * time.Millisecond)
-	admitFakeWorker(t, gw, "echo-1", "echo", false)
+	admitFakeWorker(t, gw, "echo-1", false)
 	select {
 	case <-changed:
 	case <-time.After(3 * time.Second):
@@ -134,11 +134,11 @@ func TestWorkerUpdateReflectedInResource(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
-	admitFakeWorker(t, gw, "echo-1", "echo", false)
+	admitFakeWorker(t, gw, "echo-1", false)
 	f := New(gw)
 	f.Reconcile()
 	cs := connectClient(t, ctx, f, nil)
-	defer cs.Close()
+	defer func() { _ = cs.Close() }()
 
 	if err := gw.UpdateWorker(salmonproto.RegisterPayload{
 		Worker: salmonproto.Worker{ID: "id-echo-1", Alias: "echo-1", MaxConcurrency: 4},

@@ -28,7 +28,7 @@ func TestHandshakeRejectsBadSignature(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	defer c.Close(websocket.StatusNormalClosure, "")
+	defer func() { _ = c.Close(websocket.StatusNormalClosure, "") }()
 	read := func() salmonproto.Envelope { _, d, _ := c.Read(ctx); e, _ := salmonproto.Decode(d); return e }
 
 	writeEnv(ctx, c, salmonproto.TypeConnHello, salmonproto.HelloPayload{WorkerID: "wrk_1", Alias: "a", Pubkey: base64.StdEncoding.EncodeToString(pub), ProtoVersions: []int{1}})
@@ -52,7 +52,7 @@ func TestHandshakeRejectsUnsupportedVersion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	defer c.Close(websocket.StatusNormalClosure, "")
+	defer func() { _ = c.Close(websocket.StatusNormalClosure, "") }()
 	read := func() salmonproto.Envelope { _, d, _ := c.Read(ctx); e, _ := salmonproto.Decode(d); return e }
 
 	writeEnv(ctx, c, salmonproto.TypeConnHello, salmonproto.HelloPayload{WorkerID: "wrk_1", Alias: "a", Pubkey: base64.StdEncoding.EncodeToString(pub), ProtoVersions: []int{2}})
@@ -71,7 +71,7 @@ func TestWorkerUpdateRefreshesRegistry(t *testing.T) {
 	defer cancel()
 
 	c := admitWorker(t, ctx, srv.URL, pub, priv) // admits alias sum-1 with tool "summarize"
-	defer c.Close(websocket.StatusNormalClosure, "")
+	defer func() { _ = c.Close(websocket.StatusNormalClosure, "") }()
 
 	writeEnv(ctx, c, salmonproto.TypeWorkerUpdate, salmonproto.RegisterPayload{
 		Worker: salmonproto.Worker{ID: "wrk_1", Alias: "sum-1", MaxConcurrency: 2},
