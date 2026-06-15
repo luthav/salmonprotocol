@@ -71,8 +71,8 @@ func (m *Monitor) Metrics(w http.ResponseWriter, r *http.Request) {
 		tools += len(e.Tools)
 	}
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
-	fmt.Fprintf(w, "# HELP salmon_workers Connected workers.\n# TYPE salmon_workers gauge\nsalmon_workers %d\n", len(entries))
-	fmt.Fprintf(w, "# HELP salmon_tools Federated tools.\n# TYPE salmon_tools gauge\nsalmon_tools %d\n", tools)
+	_, _ = fmt.Fprintf(w, "# HELP salmon_workers Connected workers.\n# TYPE salmon_workers gauge\nsalmon_workers %d\n", len(entries))
+	_, _ = fmt.Fprintf(w, "# HELP salmon_tools Federated tools.\n# TYPE salmon_tools gauge\nsalmon_tools %d\n", tools)
 }
 
 // Dashboard serves the embedded HTML monitor page at "/".

@@ -32,7 +32,7 @@ func TestHandshakeAdmitsValidWorker(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	defer c.Close(websocket.StatusNormalClosure, "")
+	defer func() { _ = c.Close(websocket.StatusNormalClosure, "") }()
 
 	send := func(typ string, payload any) {
 		b, _ := json.Marshal(payload)

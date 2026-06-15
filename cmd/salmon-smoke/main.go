@@ -52,7 +52,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("connect /mcp: %v", err)
 	}
-	defer cs.Close()
+	defer func() { _ = cs.Close() }()
 
 	tools, err := cs.ListTools(ctx, nil)
 	if err != nil {

@@ -18,7 +18,7 @@ func TestMetaToolsAreFixed(t *testing.T) {
 	f := New(gw)
 	f.Reconcile()
 	cs := connectClient(t, ctx, f, nil)
-	defer cs.Close()
+	defer func() { _ = cs.Close() }()
 
 	res, err := cs.ListTools(ctx, nil)
 	if err != nil {
@@ -39,10 +39,10 @@ func TestGetConnectedWorkersIncludesSchema(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
-	admitFakeWorker(t, gw, "echo-1", "echo", false)
+	admitFakeWorker(t, gw, "echo-1", false)
 	f := New(gw)
 	cs := connectClient(t, ctx, f, nil)
-	defer cs.Close()
+	defer func() { _ = cs.Close() }()
 
 	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: ToolGetWorkers, Arguments: map[string]any{}})
 	if err != nil {
@@ -73,10 +73,10 @@ func TestInvokeWorkerRoutes(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
-	admitFakeWorker(t, gw, "echo-1", "echo", false)
+	admitFakeWorker(t, gw, "echo-1", false)
 	f := New(gw)
 	cs := connectClient(t, ctx, f, nil)
-	defer cs.Close()
+	defer func() { _ = cs.Close() }()
 
 	res, err := cs.CallTool(ctx, &mcp.CallToolParams{
 		Name:      ToolInvokeWorker,
@@ -99,7 +99,7 @@ func TestInvokeWorkerBadArgs(t *testing.T) {
 	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
 	f := New(gw)
 	cs := connectClient(t, ctx, f, nil)
-	defer cs.Close()
+	defer func() { _ = cs.Close() }()
 
 	res, err := cs.CallTool(ctx, &mcp.CallToolParams{
 		Name:      ToolInvokeWorker,
@@ -117,7 +117,7 @@ func TestInvokeWorkerRelaysProgress(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
-	admitFakeWorker(t, gw, "echo-1", "echo", true) // emits progress 0.5
+	admitFakeWorker(t, gw, "echo-1", true) // emits progress 0.5
 	f := New(gw)
 
 	progresses := make(chan float64, 8)
@@ -127,7 +127,7 @@ func TestInvokeWorkerRelaysProgress(t *testing.T) {
 		},
 	}
 	cs := connectClient(t, ctx, f, opts)
-	defer cs.Close()
+	defer func() { _ = cs.Close() }()
 
 	_, err := cs.CallTool(ctx, &mcp.CallToolParams{
 		Name:      ToolInvokeWorker,
@@ -151,11 +151,11 @@ func TestInvokeWorkersFanOut(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	gw := gateway.New(auth.NewPubkeyAuthenticator(map[string]string{}))
-	admitFakeWorker(t, gw, "echo-1", "echo", false)
-	admitFakeWorker(t, gw, "echo-2", "echo", false)
+	admitFakeWorker(t, gw, "echo-1", false)
+	admitFakeWorker(t, gw, "echo-2", false)
 	f := New(gw)
 	cs := connectClient(t, ctx, f, nil)
-	defer cs.Close()
+	defer func() { _ = cs.Close() }()
 
 	res, err := cs.CallTool(ctx, &mcp.CallToolParams{
 		Name: ToolInvokeWorkers,
